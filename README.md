@@ -32,8 +32,8 @@ Edit › Preferences › Get Extensions › ▾ in alto a destra › **Install f
 
 ## Nuova versione (automatica)
 1. Aggiorna `version` in `blender_manifest.toml` e `bl_info` in `__init__.py`, e aggiungi la voce in `CHANGELOG.md`.
-2. Commit su `main` e tag `vX.Y.Z`, poi push.
-3. GitHub Actions fa girare i test e pubblica la release con `materscan_import-X.Y.Z.zip`, `materscan_import.zip` e `index.json`.
+2. Commit e push su `main`.
+3. GitHub Actions fa girare i test e, se la versione è nuova, crea il tag `vX.Y.Z` e la release con `materscan_import-X.Y.Z.zip`, `materscan_import.zip` e `index.json`.
 4. Il sito punta all'ultima release: download, `blender/index.json` (aggiornamenti dentro Blender) e numero di versione si aggiornano da soli.
 
 ### Pacchetto per Revit (dalla 0.6.0)
