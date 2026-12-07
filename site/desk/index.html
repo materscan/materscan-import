@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MaterScan Desk</title>
+<style>
+:root{
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --accent:#007AFF; --accent-press:#0062cc; --danger:#FF3B30; --ok:#34C759; --warn:#FF9500;
+  --bg:#F2F2F7; --bg2:#FFFFFF; --label:#000; --label2:rgba(60,60,67,.6); --label3:rgba(60,60,67,.3);
+  --sep:rgba(60,60,67,.18); --fill:rgba(120,120,128,.12); --fill2:rgba(120,120,128,.2);
+  --glass:rgba(255,255,255,.62); --glass-brd:rgba(255,255,255,.75); --glass-shadow:0 10px 40px rgba(0,0,0,.14),0 1px 2px rgba(0,0,0,.06);
+  --glass-hi:inset 0 1px 0 rgba(255,255,255,.85), inset 0 -1px 0 rgba(255,255,255,.25);
+  --viewer-top:#E9ECF2; --viewer-bot:#D3D8E2;
+}
+:root[data-theme="dark"]{
+  --accent:#0A84FF; --accent-press:#409CFF;
+  --bg:#000; --bg2:#1C1C1E; --label:#fff; --label2:rgba(235,235,245,.6); --label3:rgba(235,235,245,.3);
+  --sep:rgba(84,84,88,.6); --fill:rgba(120,120,128,.24); --fill2:rgba(120,120,128,.36);
+  --glass:rgba(36,36,40,.55); --glass-brd:rgba(255,255,255,.14); --glass-shadow:0 10px 40px rgba(0,0,0,.5);
+  --glass-hi:inset 0 1px 0 rgba(255,255,255,.12), inset 0 -1px 0 rgba(255,255,255,.03);
+  --viewer-top:#1b1d22; --viewer-bot:#0b0c0e;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--label);font-family:var(--font);font-size:14px;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+#app{position:fixed;inset:0;background:linear-gradient(180deg,var(--viewer-top),var(--viewer-bot))}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#gl:active{cursor:grabbing}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.tlabel{position:absolute;transform:translate(8px,-50%);font-size:11px;font-weight:600;color:#fff;background:rgba(255,149,0,.92);padding:2px 6px;border-radius:999px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(28px) saturate(185%);backdrop-filter:blur(28px) saturate(185%);border:.5px solid var(--glass-brd);box-shadow:var(--glass-shadow),var(--glass-hi)}
+/* top bar */
+#top{position:absolute;top:14px;left:14px;right:14px;display:flex;align-items:center;gap:10px;pointer-events:none;z-index:5}
+#top>*{pointer-events:auto}
+.capsule{border-radius:999px;height:44px;display:flex;align-items:center;padding:0 6px}
+#title{padding:0 16px 0 8px;gap:10px;min-width:0}
+#title .logo{width:30px;height:30px;border-radius:8px;flex:none}
+#title .t1{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:32vw}
+#title .t2{font-size:12px;color:var(--label2);white-space:nowrap}
+.spacer{flex:1}
+.ibtn{width:36px;height:36px;border-radius:999px;border:0;background:transparent;display:grid;place-items:center;cursor:pointer;color:var(--label)}
+.ibtn:hover{background:var(--fill)} .ibtn:active{transform:scale(.94)} .ibtn.on{color:var(--accent)}
+.ibtn svg{width:20px;height:20px}
+/* view segmented */
+#views{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);z-index:5;padding:4px;gap:2px;height:auto}
+#views button{border:0;background:transparent;border-radius:999px;padding:8px 13px;font-size:13px;font-weight:500;cursor:pointer;color:var(--label);white-space:nowrap}
+#views button:hover{background:var(--fill)}
+#views button.sel{background:var(--bg2);box-shadow:0 2px 8px rgba(0,0,0,.12);color:var(--accent);font-weight:600}
+:root[data-theme="dark"] #views button.sel{background:rgba(255,255,255,.16);color:#fff}
+/* panel */
+#panel{position:absolute;top:70px;right:14px;bottom:14px;width:372px;border-radius:26px;z-index:6;display:flex;flex-direction:column;overflow:hidden;transition:transform .35s cubic-bezier(.2,.9,.25,1),opacity .25s}
+#panel.hidden{transform:translateX(calc(100% + 30px));opacity:0;pointer-events:none}
+#panel .head{padding:12px 12px 8px}
+#panel .body{flex:1;overflow:auto;padding:4px 14px 18px;scrollbar-width:thin}
+.seg{display:flex;background:var(--fill);border-radius:10px;padding:2px;gap:2px}
+.seg button{flex:1;border:0;background:transparent;border-radius:8px;padding:6px 8px;font-size:13px;font-weight:500;cursor:pointer}
+.seg button.sel{background:var(--bg2);box-shadow:0 2px 6px rgba(0,0,0,.12)}
+:root[data-theme="dark"] .seg button.sel{background:#636366}
+h3{font-size:13px;font-weight:400;text-transform:uppercase;color:var(--label2);margin:18px 6px 6px;letter-spacing:.02em}
+.group{background:var(--bg2);border-radius:14px;overflow:hidden}
+:root[data-theme="dark"] .group{background:rgba(44,44,46,.82)}
+.row{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 14px;position:relative}
+.row+.row:before{content:"";position:absolute;top:0;left:14px;right:0;border-top:.5px solid var(--sep)}
+.row .k{flex:1;min-width:0}
+.row .v{color:var(--label2);text-align:right;font-variant-numeric:tabular-nums;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .sub{display:block;font-size:12px;color:var(--label2);margin-top:1px}
+.row.col{flex-direction:column;align-items:stretch}
+.foot{font-size:12px;color:var(--label2);margin:6px 8px 0;line-height:1.35}
+.foot.warn{color:var(--warn)}
+/* switch */
+.sw{appearance:none;width:51px;height:31px;border-radius:999px;background:var(--fill2);position:relative;cursor:pointer;transition:background .2s;flex:none;margin:0}
+.sw:before{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15),0 1px 1px rgba(0,0,0,.16);transition:transform .22s cubic-bezier(.3,1.3,.5,1)}
+.sw:checked{background:var(--ok)} .sw:checked:before{transform:translateX(20px)}
+.sw:disabled{opacity:.4}
+/* slider */
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:var(--fill2)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;margin-top:-10px;box-shadow:0 2px 6px rgba(0,0,0,.2),0 0 0 .5px rgba(0,0,0,.06)}
+input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:var(--fill2)}
+input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:0;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.num{width:78px;border:0;background:var(--fill);border-radius:8px;padding:5px 8px;text-align:right;font-variant-numeric:tabular-nums}
+.txt{flex:1;border:0;background:transparent;text-align:right;min-width:0;outline:none}
+.txt::placeholder{color:var(--label3)}
+select.sel{border:0;background:transparent;color:var(--accent);text-align:right;cursor:pointer;outline:none;-webkit-appearance:none;appearance:none;padding-right:2px}
+select.sel option{color:#000}
+.axis{display:grid;grid-template-columns:22px 1fr 78px 30px;align-items:center;gap:6px}
+.axis b{font-weight:600;color:var(--label2);font-size:12px}
+.mini{width:30px;height:30px;border:0;border-radius:999px;background:transparent;color:var(--accent);cursor:pointer;display:grid;place-items:center}
+.mini:hover{background:var(--fill)} .mini svg{width:17px;height:17px}
+.btn{border:0;border-radius:12px;padding:11px 14px;font-weight:600;cursor:pointer;background:var(--fill);color:var(--accent);width:100%}
+.btn:hover{background:var(--fill2)} .btn:active{transform:scale(.985)}
+.btn.primary{background:var(--accent);color:#fff;border-radius:999px;padding:14px;font-size:15px;box-shadow:0 6px 18px rgba(0,122,255,.35)}
+.btn.primary:hover{background:var(--accent-press)}
+.btn:disabled{opacity:.45;cursor:default;box-shadow:none}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.link{color:var(--accent);cursor:pointer;text-decoration:none}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:3px 9px;border-radius:999px;background:var(--fill);color:var(--label2);margin:2px}
+.chip.t{background:rgba(255,149,0,.16);color:#c76a00;cursor:pointer}
+:root[data-theme="dark"] .chip.t{color:#FFB340}
+.check{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--label3);display:grid;place-items:center;flex:none;cursor:pointer;appearance:none;margin:0}
+.check:checked{background:var(--accent);border-color:var(--accent)}
+.check:checked:after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+/* empty state */
+#empty{position:absolute;inset:0;display:grid;place-items:center;z-index:4;padding:20px}
+#empty .card{width:min(520px,92vw);border-radius:30px;padding:34px 30px;text-align:center}
+#empty .logo{width:76px;height:76px;border-radius:18px;margin:0 auto 14px;display:block;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+#empty h1{font-size:26px;margin:0 0 6px;font-weight:700;letter-spacing:-.01em}
+#empty p{color:var(--label2);margin:0 0 22px;line-height:1.45}
+#drop{border:1.5px dashed var(--label3);border-radius:20px;padding:22px;margin-bottom:16px;transition:all .2s}
+#app.dragging #drop{border-color:var(--accent);background:rgba(0,122,255,.08)}
+/* HUD */
+#hud{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;border-radius:22px;padding:20px 22px;width:300px;text-align:center;display:none}
+#hud.show{display:block}
+#hud .msg{font-weight:600;margin-bottom:12px}
+#hud .bar{height:6px;border-radius:6px;background:var(--fill2);overflow:hidden}
+#hud .bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:6px;transition:width .15s}
+#hud .det{font-size:12px;color:var(--label2);margin-top:8px;min-height:16px}
+#toast{position:absolute;left:50%;top:72px;transform:translate(-50%,-20px);opacity:0;z-index:30;border-radius:999px;padding:10px 18px;font-weight:500;transition:all .3s;pointer-events:none;max-width:80vw;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast.err{color:var(--danger)}
+/* popover */
+#pop{position:absolute;top:66px;right:14px;width:300px;border-radius:22px;padding:12px;z-index:9;display:none}
+#pop.show{display:block}
+.log{font-size:12px;color:var(--label2);max-height:160px;overflow:auto;margin-top:8px;line-height:1.5}
+.log div:before{content:"✓ ";color:var(--ok)}
+.hint{position:absolute;left:18px;bottom:22px;font-size:11px;color:var(--label2);z-index:3;line-height:1.5;pointer-events:none}
+@media (max-width:860px){
+  #panel{top:auto;left:8px;right:8px;width:auto;height:52vh;bottom:8px;border-radius:24px}
+  #panel.hidden{transform:translateY(calc(100% + 20px))}
+  #views{bottom:auto;top:66px;max-width:calc(100vw - 16px);overflow-x:auto}
+  .hint{display:none}
+  #title .t1{max-width:40vw}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="gl"></canvas>
+  <div id="labels"></div>
+  <div class="hint" id="hint"></div>
+
+  <div id="top">
+    <div class="glass capsule" id="title">
+      <img class="logo" id="logoTop" alt="">
+      <div style="min-width:0"><div class="t1" id="tTitle">MaterScan Desk</div><div class="t2" id="tSub"></div></div>
+    </div>
+    <div class="spacer"></div>
+    <div class="glass capsule">
+      <button class="ibtn" id="bOpen" data-tip="open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2h6.5A2.5 2.5 0 0 1 21 9.5v8A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z"/></svg></button>
+      <button class="ibtn" id="bFit" data-tip="fit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/></svg></button>
+      <button class="ibtn" id="bPanel" data-tip="panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M14.5 4.5v15"/></svg></button>
+      <button class="ibtn" id="bSettings" data-tip="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M4.2 7.5l2 1.2M17.8 15.3l2 1.2M4.2 16.5l2-1.2M17.8 8.7l2-1.2"/></svg></button>
+    </div>
+  </div>
+
+  <div class="glass capsule" id="views" style="display:none"></div>
+
+  <aside id="panel" class="glass hidden">
+    <div class="head"><div class="seg" id="tabs"></div></div>
+    <div class="body" id="pbody"></div>
+  </aside>
+
+  <div id="pop" class="glass"></div>
+
+  <div id="empty">
+    <div class="glass card">
+      <img class="logo" id="logoBig" alt="">
+      <h1>MaterScan Desk</h1>
+      <p id="eText"></p>
+      <div id="drop"><div id="eDrop" style="color:var(--label2);margin-bottom:12px"></div>
+        <button class="btn primary" id="eOpen" style="max-width:260px"></button></div>
+      <div class="foot" id="eFoot"></div>
+    </div>
+  </div>
+
+  <div id="hud" class="glass"><div class="msg" id="hudMsg"></div><div class="bar"><i id="hudBar"></i></div><div class="det" id="hudDet"></div></div>
+  <div id="toast" class="glass"></div>
+  <input type="file" id="file" accept=".materscan,.pts,.zip" hidden>
+</div>
+<script>
+/* MaterScan Desk – core (no DOM). Geometry, file formats, writers.
+   Units: metres. Frame: CAD local, Z-up (points arrive already converted on iPhone). */
+'use strict';
+const MS = {};
+
+/* ---------------- CRC32 ---------------- */
+const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+MS.crc32 = function (crc, u8) { crc = ~crc >>> 0; for (let i = 0; i < u8.length; i++) crc = CRC_TABLE[(crc ^ u8[i]) & 0xFF] ^ (crc >>> 8); return ~crc >>> 0; };
+
+/* ---------------- ZIP reader (stored + deflate, zip64) ---------------- */
+// blob: Blob/File. Returns {entries:[{name,method,compSize,size,dataOffset}], read(name)->ArrayBuffer}
+MS.openZip = async function (blob) {
+  const size = blob.size;
+  const tailLen = Math.min(size, 66000 + 20 + 56);
+  const tail = new DataView(await blob.slice(size - tailLen).arrayBuffer());
+  let eocd = -1;
+  for (let i = tailLen - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error('ZIP non valido (manca la directory centrale)');
+  let cdCount = tail.getUint16(eocd + 10, true), cdSize = tail.getUint32(eocd + 12, true), cdOff = tail.getUint32(eocd + 16, true);
+  if (cdOff === 0xFFFFFFFF || cdCount === 0xFFFF) { // zip64
+    const loc = eocd - 20;
+    if (loc >= 0 && tail.getUint32(loc, true) === 0x07064b50) {
+      const z64off = Number(tail.getBigUint64(loc + 8, true));
+      const z = new DataView(await blob.slice(z64off, z64off + 56).arrayBuffer());
+      cdCount = Number(z.getBigUint64(32, true)); cdSize = Number(z.getBigUint64(40, true)); cdOff = Number(z.getBigUint64(48, true));
+    }
+  }
+  const cd = new DataView(await blob.slice(cdOff, cdOff + cdSize).arrayBuffer());
+  const dec = new TextDecoder();
+  const entries = [];
+  let p = 0;
+  for (let n = 0; n < cdCount; n++) {
+    if (cd.getUint32(p, true) !== 0x02014b50) throw new Error('ZIP: voce corrotta');
+    const method = cd.getUint16(p + 10, true);
+    let compSize = cd.getUint32(p + 20, true), usize = cd.getUint32(p + 24, true);
+    const nl = cd.getUint16(p + 28, true), xl = cd.getUint16(p + 30, true), cl = cd.getUint16(p + 32, true);
+    let lho = cd.getUint32(p + 42, true);
+    const name = dec.decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nl));
+    let x = p + 46 + nl; const xe = x + xl;
+    while (x + 4 <= xe) {
+      const id = cd.getUint16(x, true), len = cd.getUint16(x + 2, true);
+      if (id === 1) { let q = x + 4;
+        if (usize === 0xFFFFFFFF) { usize = Number(cd.getBigUint64(q, true)); q += 8; }
+        if (compSize === 0xFFFFFFFF) { compSize = Number(cd.getBigUint64(q, true)); q += 8; }
+        if (lho === 0xFFFFFFFF) { lho = Number(cd.getBigUint64(q, true)); q += 8; } }
+      x += 4 + len;
+    }
+    entries.push({ name, method, compSize, size: usize, lho });
+    p = xe + cl;
+  }
+  for (const e of entries) {
+    const lh = new DataView(await blob.slice(e.lho, e.lho + 30).arrayBuffer());
+    if (lh.getUint32(0, true) !== 0x04034b50) throw new Error('ZIP: intestazione locale corrotta');
+    e.dataOffset = e.lho + 30 + lh.getUint16(26, true) + lh.getUint16(28, true);
+  }
+  return {
+    entries,
+    find(name) { return entries.find(e => e.name === name || e.name.endsWith('/' + name)); },
+    async read(name) {
+      const e = this.find(name); if (!e) return null;
+      const part = blob.slice(e.dataOffset, e.dataOffset + e.compSize);
+      if (e.method === 0) return await part.arrayBuffer();
+      if (e.method === 8) {
+        if (typeof DecompressionStream === 'undefined') throw new Error('Questo browser non decomprime ZIP: esporta il pacchetto senza compressione');
+        const out = new Uint8Array(e.size); let o = 0;
+        const reader = part.stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+        for (;;) { const { done, value } = await reader.read(); if (done) break; out.set(value, o); o += value.length; }
+        return out.buffer;
+      }
+      throw new Error('ZIP: compressione non supportata (' + e.method + ')');
+    }
+  };
+};
+
+/* ---------------- Scan model ---------------- */
+// Scan = {manifest, buffer(ArrayBuffer stride 16), count, f32, u8, bboxMin, bboxMax}
+MS.makeScan = function (manifest, buffer) {
+  const stride = (manifest.points && manifest.points.stride) || 16;
+  if (stride !== 16) throw new Error('Formato punti non supportato (stride ' + stride + ')');
+  const count = Math.floor(buffer.byteLength / 16);
+  if (manifest.points && manifest.points.count && manifest.points.count !== count)
+    console.warn('count nel manifest diverso dai dati', manifest.points.count, count);
+  const f32 = new Float32Array(buffer), u8 = new Uint8Array(buffer);
+  const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < count; i++) { const b = i * 4;
+    for (let k = 0; k < 3; k++) { const v = f32[b + k]; if (v < mn[k]) mn[k] = v; if (v > mx[k]) mx[k] = v; } }
+  return { manifest, buffer, count, f32, u8, bboxMin: mn, bboxMax: mx };
+};
+
+MS.loadMaterscan = async function (blob, onProgress) {
+  const zip = await MS.openZip(blob);
+  const mbuf = await zip.read('manifest.json');
+  if (!mbuf) throw new Error('manifest.json mancante');
+  const manifest = JSON.parse(new TextDecoder().decode(mbuf));
+  if (manifest.format !== 'materscan-exchange') throw new Error('Non è un pacchetto MaterScan');
+  if (manifest.formatVersion > 1) console.warn('formatVersion più recente', manifest.formatVersion);
+  onProgress && onProgress(0.1);
+  const pbuf = await zip.read((manifest.points && manifest.points.file) || 'points.bin');
+  if (!pbuf) throw new Error('points.bin mancante');
+  onProgress && onProgress(0.8);
+  let thumb = null; const t = zip.find('thumbnail.jpg'); if (t) thumb = await zip.read('thumbnail.jpg');
+  const scan = MS.makeScan(manifest, pbuf); scan.thumbnail = thumb; return scan;
+};
+
+// Legacy .pts (x y z i r g b), streamed. Returns scan with synthetic manifest.
+MS.loadPTS = async function (blob, onProgress) {
+  const reader = blob.stream().getReader(); const dec = new TextDecoder();
+  let cap = 1 << 20, buf = new ArrayBuffer(cap * 16), f32 = new Float32Array(buf), u8 = new Uint8Array(buf), n = 0;
+  let rest = '', first = true, read = 0;
+  const grow = () => { cap *= 2; const nb = new ArrayBuffer(cap * 16); new Uint8Array(nb).set(u8); buf = nb; f32 = new Float32Array(buf); u8 = new Uint8Array(buf); };
+  const line = (s) => {
+    if (first) { first = false; if (/^\s*\d+\s*$/.test(s)) return; }
+    const a = s.trim().split(/\s+/); if (a.length < 3) return;
+    if (n >= cap) grow();
+    const b = n * 4; f32[b] = +a[0]; f32[b + 1] = +a[1]; f32[b + 2] = +a[2];
+    const c = n * 16 + 12;
+    if (a.length >= 7) { u8[c] = +a[4]; u8[c + 1] = +a[5]; u8[c + 2] = +a[6]; u8[c + 3] = Math.max(0, Math.min(255, +a[3])); }
+    else if (a.length >= 6) { u8[c] = +a[3]; u8[c + 1] = +a[4]; u8[c + 2] = +a[5]; u8[c + 3] = 0; }
+    else { u8[c] = u8[c + 1] = u8[c + 2] = 180; }
+    n++;
+  };
+  for (;;) {
+    const { done, value } = await reader.read(); if (done) break;
+    read += value.length; const s = rest + dec.decode(value, { stream: true });
+    let st = 0, i;
+    while ((i = s.indexOf('\n', st)) >= 0) { line(s.slice(st, i)); st = i + 1; }
+    rest = s.slice(st);
+    onProgress && onProgress(read / blob.size);
+  }
+  if (rest.trim()) line(rest);
+  const out = buf.slice(0, n * 16);
+  const name = (blob.name || 'nuvola').replace(/\.[^.]+$/, '');
+  const manifest = { format: 'materscan-exchange', formatVersion: 1, project: name, scan: name, versionLabel: 'PTS importato',
+    units: 'm', frame: { name: 'CAD_LOCAL_Z_UP' }, points: { file: 'points.bin', count: n, stride: 16 }, processing: {}, targets: [], geo: null, sections: [], exportDefaults: {}, legacyPTS: true };
+  return MS.makeScan(manifest, out);
+};
+
+/* ---------------- Section box ---------------- */
+// box = {pivot:[x,y,z], rot: deg (about Z), lo:[3], hi:[3]} in rotated frame about pivot
+MS.boxFromBBox = function (mn, mx, rot = 0, pivot) {
+  const pv = pivot || [(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2];
+  if (!rot) return { pivot: pv, rot: 0, lo: [mn[0] - pv[0], mn[1] - pv[1], mn[2] - pv[2]], hi: [mx[0] - pv[0], mx[1] - pv[1], mx[2] - pv[2]] };
+  const c = Math.cos(rot * Math.PI / 180), s = Math.sin(rot * Math.PI / 180);
+  const lo = [Infinity, Infinity, mn[2] - pv[2]], hi = [-Infinity, -Infinity, mx[2] - pv[2]];
+  for (const x of [mn[0], mx[0]]) for (const y of [mn[1], mx[1]]) {
+    const dx = x - pv[0], dy = y - pv[1]; const u = c * dx + s * dy, v = -s * dx + c * dy;
+    lo[0] = Math.min(lo[0], u); hi[0] = Math.max(hi[0], u); lo[1] = Math.min(lo[1], v); hi[1] = Math.max(hi[1], v); }
+  return { pivot: pv, rot, lo, hi };
+};
+// fit to actual points (sampled) at given rotation
+MS.fitBox = function (scan, rot, pivot, step) {
+  const pv = pivot || [(scan.bboxMin[0] + scan.bboxMax[0]) / 2, (scan.bboxMin[1] + scan.bboxMax[1]) / 2, (scan.bboxMin[2] + scan.bboxMax[2]) / 2];
+  const c = Math.cos(rot * Math.PI / 180), s = Math.sin(rot * Math.PI / 180), f = scan.f32;
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  step = step || Math.max(1, Math.floor(scan.count / 2e6));
+  for (let i = 0; i < scan.count; i += step) { const b = i * 4;
+    const dx = f[b] - pv[0], dy = f[b + 1] - pv[1], dz = f[b + 2] - pv[2];
+    const u = c * dx + s * dy, v = -s * dx + c * dy;
+    if (u < lo[0]) lo[0] = u; if (u > hi[0]) hi[0] = u; if (v < lo[1]) lo[1] = v; if (v > hi[1]) hi[1] = v; if (dz < lo[2]) lo[2] = dz; if (dz > hi[2]) hi[2] = dz; }
+  const e = 0.01; return { pivot: pv, rot, lo: lo.map(x => x - e), hi: hi.map(x => x + e) };
+};
+MS.boxFromCenter = function (center, size, rot, pivot) {
+  const c = Math.cos(rot * Math.PI / 180), s = Math.sin(rot * Math.PI / 180);
+  const dx = center[0] - pivot[0], dy = center[1] - pivot[1], dz = center[2] - pivot[2];
+  const u = c * dx + s * dy, v = -s * dx + c * dy;
+  return { pivot: pivot.slice(), rot, lo: [u - size[0] / 2, v - size[1] / 2, dz - size[2] / 2], hi: [u + size[0] / 2, v + size[1] / 2, dz + size[2] / 2] };
+};
+MS.boxCenter = function (b) {
+  const c = Math.cos(b.rot * Math.PI / 180), s = Math.sin(b.rot * Math.PI / 180);
+  const u = (b.lo[0] + b.hi[0]) / 2, v = (b.lo[1] + b.hi[1]) / 2, w = (b.lo[2] + b.hi[2]) / 2;
+  return [b.pivot[0] + c * u - s * v, b.pivot[1] + s * u + c * v, b.pivot[2] + w];
+};
+MS.boxSize = b => [b.hi[0] - b.lo[0], b.hi[1] - b.lo[1], b.hi[2] - b.lo[2]];
+// world -> box frame centred on box centre
+MS.boxFrame = function (b) {
+  const c = Math.cos(b.rot * Math.PI / 180), s = Math.sin(b.rot * Math.PI / 180), C = MS.boxCenter(b), S = MS.boxSize(b);
+  return { c, s, C, h: [S[0] / 2, S[1] / 2, S[2] / 2],
+    toBox(x, y, z) { const dx = x - C[0], dy = y - C[1]; return [c * dx + s * dy, -s * dx + c * dy, z - C[2]]; },
+    toWorld(u, v, w) { return [C[0] + c * u - s * v, C[1] + s * u + c * v, C[2] + w]; } };
+};
+
+/* ---------------- Views ---------------- */
+// d = viewing direction in box frame, r = image right, up = image up (box frame vectors)
+MS.VIEWS = {
+  top:    { d: [0, 0, -1], r: [1, 0, 0], up: [0, 1, 0], kind: 'plan' },
+  bottom: { d: [0, 0, 1],  r: [1, 0, 0], up: [0, -1, 0], kind: 'bottom' },
+  '+y':   { d: [0, 1, 0],  r: [1, 0, 0], up: [0, 0, 1], kind: 'elev' },
+  '-y':   { d: [0, -1, 0], r: [-1, 0, 0], up: [0, 0, 1], kind: 'elev' },
+  '+x':   { d: [1, 0, 0],  r: [0, -1, 0], up: [0, 0, 1], kind: 'elev' },
+  '-x':   { d: [-1, 0, 0], r: [0, 1, 0], up: [0, 0, 1], kind: 'elev' },
+};
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const absv = a => a.map(Math.abs);
+
+// Geo transform local XY -> UTM EN (spec: bearingLocalY_deg clockwise from grid north)
+MS.geoXform = function (geo) {
+  const b = geo.bearingLocalY_deg * Math.PI / 180, cb = Math.cos(b), sb = Math.sin(b), E0 = geo.origin.E, N0 = geo.origin.N;
+  return { apply: (x, y) => [E0 + x * cb + y * sb, N0 - x * sb + y * cb], vec: (x, y) => [x * cb + y * sb, -x * sb + y * cb], northLocal: [-sb, cb] };
+};
+
+// Drawing placement for a view: maps image (col,row from top) & box points to 2D drawing coords
+MS.viewPlacement = function (box, viewKey, res, opts = {}) {
+  const V = MS.VIEWS[viewKey], F = MS.boxFrame(box), h = F.h;
+  const halfR = dot3(absv(V.r), h), halfU = dot3(absv(V.up), h);
+  const W = Math.max(1, Math.ceil(2 * halfR / res)), H = Math.max(1, Math.ceil(2 * halfU / res));
+  // image covers box-frame r in [-halfR, -halfR+W*res], up in [halfU-H*res, halfU] (top aligned)
+  const r0 = -halfR, u1 = halfU, u0 = halfU - H * res;
+  let map; // (rr, uu) image-plane coordinates -> drawing [x,y]
+  if (V.kind === 'plan') {
+    // r,up = box x,y -> world XY
+    const geo = opts.utm && opts.geo ? MS.geoXform(opts.geo) : null;
+    map = (rr, uu) => { const w = F.toWorld(rr, uu, 0); return geo ? geo.apply(w[0], w[1]) : [w[0], w[1]]; };
+  } else if (V.kind === 'bottom') {
+    // as in the iPhone app: bottom drawn in plan coordinates (mirrored: image up = −box Y)
+    const geo = opts.utm && opts.geo ? MS.geoXform(opts.geo) : null;
+    map = (rr, uu) => { const w = F.toWorld(rr, -uu, 0); return geo ? geo.apply(w[0], w[1]) : [w[0], w[1]]; };
+  } else {
+    // as in the iPhone app: horizontal = projection of the world point on the view's right axis
+    // (absolute, not relative to the box), vertical = real Z
+    const rW = [F.c * V.r[0] - F.s * V.r[1], F.s * V.r[0] + F.c * V.r[1], V.r[2]];
+    const off = F.C[0] * rW[0] + F.C[1] * rW[1] + F.C[2] * rW[2];
+    map = (rr, uu) => [rr + off, uu + F.C[2]];
+  }
+  const ll = map(r0, u0), lr = map(r0 + res, u0), ul = map(r0, u0 + res);
+  const U = [lr[0] - ll[0], lr[1] - ll[1]], Vv = [ul[0] - ll[0], ul[1] - ll[1]]; // per-pixel vectors
+  const toPlane = (x, y, z) => { const p = F.toBox(x, y, z); return { rr: dot3(p, V.r), uu: dot3(p, V.up), dd: dot3(p, V.d), inside: Math.abs(p[0]) <= h[0] && Math.abs(p[1]) <= h[1] && Math.abs(p[2]) <= h[2] }; };
+  return { view: viewKey, kind: V.kind, W, H, res, r0, u0, u1, ll, U, V: Vv, map, toPlane, frame: F,
+    // pixel (col,row) centre -> drawing
+    pixelCenter(col, row) { const rr = r0 + (col + 0.5) * res, uu = u1 - (row + 0.5) * res; return map(rr, uu); } };
+};
+
+/* ---------------- Orthophoto renderer ---------------- */
+// Returns {W,H,rgba(Uint8Array W*H*4), filled bounds {c0,c1,r0,r1}, count}
+MS.renderOrtho = async function (scan, box, viewKey, res, opts = {}) {
+  const pl = MS.viewPlacement(box, viewKey, res, opts);
+  const { W, H } = pl;
+  if (W * H > (opts.maxPixels || 160e6)) throw new Error(`Ortofoto troppo grande (${W}×${H} px): aumenta i mm/pixel o riduci il box`);
+  const V = MS.VIEWS[viewKey], F = pl.frame, h = F.h;
+  const depth = new Float32Array(W * H).fill(Infinity);
+  const rgba = new Uint8Array(W * H * 4);
+  const f = scan.f32, u8 = scan.u8, n = scan.count;
+  const k = Math.max(1, opts.splat || 1), k0 = Math.floor((k - 1) / 2);
+  const c = F.c, s = F.s, C = F.C;
+  // precompute dot coefficients on box-frame components
+  const R = V.r, U = V.up, D = V.d;
+  let inCount = 0; const chunk = 1 << 20;
+  for (let start = 0; start < n; start += chunk) {
+    const end = Math.min(n, start + chunk);
+    for (let i = start; i < end; i++) {
+      const b = i * 4, dx = f[b] - C[0], dy = f[b + 1] - C[1];
+      const px = c * dx + s * dy; if (px > h[0] || px < -h[0]) continue;
+      const py = -s * dx + c * dy; if (py > h[1] || py < -h[1]) continue;
+      const pz = f[b + 2] - C[2]; if (pz > h[2] || pz < -h[2]) continue;
+      inCount++;
+      const rr = R[0] * px + R[1] * py + R[2] * pz, uu = U[0] * px + U[1] * py + U[2] * pz, dd = D[0] * px + D[1] * py + D[2] * pz;
+      const col = Math.floor((rr - pl.r0) / res) - k0, row = Math.floor((pl.u1 - uu) / res) - k0;
+      const ci = i * 16 + 12;
+      for (let yy = row; yy < row + k; yy++) { if (yy < 0 || yy >= H) continue;
+        for (let xx = col; xx < col + k; xx++) { if (xx < 0 || xx >= W) continue;
+          const p = yy * W + xx; if (dd < depth[p]) { depth[p] = dd; const q = p * 4; rgba[q] = u8[ci]; rgba[q + 1] = u8[ci + 1]; rgba[q + 2] = u8[ci + 2]; rgba[q + 3] = 255; } } }
+    }
+    if (opts.onProgress) { opts.onProgress(end / n); await new Promise(r => setTimeout(r, 0)); }
+    if (opts.signal && opts.signal.aborted) throw new Error('Annullato');
+  }
+  // fill single-pixel holes (>=5 filled neighbours)
+  if (opts.fillHoles !== false) {
+    const src = rgba.slice();
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+      const p = y * W + x; if (src[p * 4 + 3]) continue;
+      let cnt = 0, r = 0, g = 0, bb = 0;
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const q = ((y + j) * W + x + i) * 4; if (src[q + 3]) { cnt++; r += src[q]; g += src[q + 1]; bb += src[q + 2]; } }
+      if (cnt >= 5) { const q = p * 4; rgba[q] = r / cnt; rgba[q + 1] = g / cnt; rgba[q + 2] = bb / cnt; rgba[q + 3] = 255; }
+    }
+  }
+  let c0 = W, c1 = -1, r0 = H, r1 = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (rgba[(y * W + x) * 4 + 3]) { if (x < c0) c0 = x; if (x > c1) c1 = x; if (y < r0) r0 = y; if (y > r1) r1 = y; }
+  if (opts.background !== 'transparent') for (let p = 0; p < W * H; p++) if (!rgba[p * 4 + 3]) { const q = p * 4; rgba[q] = rgba[q + 1] = rgba[q + 2] = 255; rgba[q + 3] = 255; }
+  return { W, H, rgba, bounds: c1 >= 0 ? { c0, c1, r0, r1 } : null, count: inCount, placement: pl };
+};
+
+MS.defaultSplat = (scan, res) => Math.max(1, Math.min(9, Math.ceil(1.5 * (((scan.manifest.points || {}).voxel_m) || 0.005) / res)));
+
+/* ---------------- TIFF writer (baseline, uncompressed, strips) ---------------- */
+// returns array of parts (Uint8Array) ; alpha:boolean ; dpcm: pixels per cm at print
+MS.tiffParts = function (W, H, rgba, alpha, dpcm, software) {
+  const spp = alpha ? 4 : 3, rowBytes = W * spp;
+  const rowsPerStrip = Math.max(1, Math.floor((1 << 20) / rowBytes));
+  const nStrips = Math.ceil(H / rowsPerStrip);
+  if (W * H * spp > 4.0e9) throw new Error('TIFF oltre 4 GB: aumenta i mm/pixel');
+  const sw = new TextEncoder().encode((software || 'MaterScan Desk') + '\0');
+  const tags = []; // [tag,type,count,valueOrOffsetFn]
+  const nTags = alpha ? 15 : 14;
+  const ifdOff = 8, ifdSize = 2 + nTags * 12 + 4;
+  let extra = ifdOff + ifdSize; // extra data area
+  const bpsOff = extra; extra += spp * 2;
+  const xresOff = extra; extra += 8; const yresOff = extra; extra += 8;
+  const swOff = extra; extra += sw.length + (sw.length & 1);
+  const soOff = extra; extra += nStrips * 4; const sbcOff = extra; extra += nStrips * 4;
+  const dataOff = extra;
+  const head = new ArrayBuffer(dataOff), dv = new DataView(head);
+  dv.setUint16(0, 0x4949, true); dv.setUint16(2, 42, true); dv.setUint32(4, ifdOff, true);
+  let p = ifdOff; dv.setUint16(p, nTags, true); p += 2;
+  const tag = (t, ty, cnt, val) => { dv.setUint16(p, t, true); dv.setUint16(p + 2, ty, true); dv.setUint32(p + 4, cnt, true);
+    if (ty === 3 && cnt === 1) dv.setUint16(p + 8, val, true); else dv.setUint32(p + 8, val, true); p += 12; };
+  tag(256, 4, 1, W); tag(257, 4, 1, H);
+  tag(258, 3, spp, bpsOff); tag(259, 3, 1, 1); tag(262, 3, 1, 2);
+  tag(273, 4, nStrips, nStrips === 1 ? dataOff : soOff);
+  tag(277, 3, 1, spp); tag(278, 4, 1, rowsPerStrip);
+  tag(279, 4, nStrips, nStrips === 1 ? Math.min(H, rowsPerStrip) * rowBytes : sbcOff);
+  tag(282, 5, 1, xresOff); tag(283, 5, 1, yresOff); tag(284, 3, 1, 1); tag(296, 3, 1, 3);
+  tag(305, 2, sw.length, swOff);
+  if (alpha) tag(338, 3, 1, 2);
+  dv.setUint32(p, 0, true); // next IFD
+  for (let i = 0; i < spp; i++) dv.setUint16(bpsOff + i * 2, 8, true);
+  const rr = Math.round(dpcm * 1000); dv.setUint32(xresOff, rr, true); dv.setUint32(xresOff + 4, 1000, true); dv.setUint32(yresOff, rr, true); dv.setUint32(yresOff + 4, 1000, true);
+  new Uint8Array(head).set(sw, swOff);
+  const parts = [new Uint8Array(head)];
+  let off = dataOff;
+  for (let si = 0; si < nStrips; si++) {
+    const y0 = si * rowsPerStrip, y1 = Math.min(H, y0 + rowsPerStrip), bytes = (y1 - y0) * rowBytes;
+    if (nStrips > 1) { dv.setUint32(soOff + si * 4, off, true); dv.setUint32(sbcOff + si * 4, bytes, true); }
+    let strip;
+    if (alpha) strip = rgba.subarray(y0 * W * 4, y1 * W * 4);
+    else { strip = new Uint8Array(bytes); let q = 0; for (let i = y0 * W * 4; i < y1 * W * 4; i += 4) { strip[q++] = rgba[i]; strip[q++] = rgba[i + 1]; strip[q++] = rgba[i + 2]; } }
+    parts.push(strip); off += bytes;
+  }
+  return parts;
+};
+
+// World file (.tfw): pixel (col,row) centre -> drawing
+MS.worldFile = function (pl) {
+  const c0 = pl.pixelCenter(0, 0), c1 = pl.pixelCenter(1, 0), r1 = pl.pixelCenter(0, 1);
+  const A = c1[0] - c0[0], D = c1[1] - c0[1], B = r1[0] - c0[0], E = r1[1] - c0[1];
+  const f = x => x.toFixed(10);
+  return [f(A), f(D), f(B), f(E), c0[0].toFixed(6), c0[1].toFixed(6)].join('\r\n') + '\r\n';
+};
+
+/* ---------------- PTS writer (chunks) ---------------- */
+MS.ptsChunks = function* (scan, box, opts = {}) {
+  const f = scan.f32, u8 = scan.u8, n = scan.count, enc = new TextEncoder();
+  const sc = (scan.manifest.points && scan.manifest.points.ptsIntensityScale) ?? 1, of = (scan.manifest.points && scan.manifest.points.ptsIntensityOffset) ?? 0;
+  const dec = opts.decimals ?? 4;
+  let inside = null, total = n;
+  if (box) { const F = MS.boxFrame(box), h = F.h; inside = new Uint8Array(n); total = 0;
+    for (let i = 0; i < n; i++) { const b = i * 4, p = F.toBox(f[b], f[b + 1], f[b + 2]);
+      if (Math.abs(p[0]) <= h[0] && Math.abs(p[1]) <= h[1] && Math.abs(p[2]) <= h[2]) { inside[i] = 1; total++; } } }
+  yield enc.encode(total + '\n');
+  const step = 100000;
+  for (let s = 0; s < n; s += step) {
+    const e = Math.min(n, s + step); let str = '';
+    for (let i = s; i < e; i++) { if (inside && !inside[i]) continue;
+      const b = i * 4, c = i * 16 + 12;
+      str += f[b].toFixed(dec) + ' ' + f[b + 1].toFixed(dec) + ' ' + f[b + 2].toFixed(dec) + ' ' + Math.round(u8[c + 3] * sc + of) + ' ' + u8[c] + ' ' + u8[c + 1] + ' ' + u8[c + 2] + '\n'; }
+    yield enc.encode(str);
+  }
+};
+
+/* ---------------- DXF writer ---------------- */
+MS.DXF_SKELETON = null; // injected at build
+const DXF_H = { layerTable: '1', brTable: '9', msp: '17', imageDict: '3A' };
+const ACI_DEFAULT = { MS_ORTOFOTO: 8, MS_SEZIONE: 1, MS_SEZIONE_CONTORNO: 4, MS_SEZIONE_DUBBIA: 6, MS_TARGET: 30, MS_QUOTE: 5, MS_CARTIGLIO: 7, MS_CATASTO: 9, MS_GEOREF: 140 };
+const n6 = x => (Math.abs(x) < 1e-12 ? 0 : x).toFixed(6).replace(/\.?0+$/, '') || '0';
+const dxfStr = s => String(s).replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7E]/g, ch => '\\U+' + ch.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
+
+MS.DxfDoc = class {
+  constructor(opts = {}) { this.h = 0x200; this.layers = new Map(); this.ents = []; this.blocks = []; this.brs = []; this.objs = []; this.imgDict = []; this.dimN = 0; this.colors = Object.assign({}, ACI_DEFAULT, opts.colors || {}); this.dimscale = opts.dimscale || 1; }
+  hd() { return (this.h++).toString(16).toUpperCase(); }
+  layer(name, base) { if (!this.layers.has(name)) this.layers.set(name, this.colors[base || name] || 7); return name; }
+  _push(arr, pairs) { for (const [c, v] of pairs) arr.push(String(c).padStart(3, ' '), String(v)); }
+  ent(arr, type, layer, owner, body) { const hh = this.hd(); this._push(arr, [[0, type], [5, hh], [330, owner], [100, 'AcDbEntity'], [8, layer], ...body]); return hh; }
+  line(a, b, layer, arr = this.ents, owner = DXF_H.msp) { this.ent(arr, 'LINE', layer, owner, [[100, 'AcDbLine'], [10, n6(a[0])], [20, n6(a[1])], [30, 0], [11, n6(b[0])], [21, n6(b[1])], [31, 0]]); }
+  point(a, layer, arr = this.ents, owner = DXF_H.msp) { this.ent(arr, 'POINT', layer, owner, [[100, 'AcDbPoint'], [10, n6(a[0])], [20, n6(a[1])], [30, 0]]); }
+  poly(pts, closed, layer, arr = this.ents, owner = DXF_H.msp) { const body = [[100, 'AcDbPolyline'], [90, pts.length], [70, closed ? 1 : 0]]; for (const p of pts) body.push([10, n6(p[0])], [20, n6(p[1])]); this.ent(arr, 'LWPOLYLINE', layer, owner, body); }
+  solid(p, layer, arr = this.ents, owner = DXF_H.msp) { this.ent(arr, 'SOLID', layer, owner, [[100, 'AcDbTrace'], [10, n6(p[0][0])], [20, n6(p[0][1])], [30, 0], [11, n6(p[1][0])], [21, n6(p[1][1])], [31, 0], [12, n6(p[2][0])], [22, n6(p[2][1])], [32, 0], [13, n6(p[3][0])], [23, n6(p[3][1])], [33, 0]]); }
+  // align: 'l' left-baseline, 'c' middle-centre, 'bc' bottom-centre, 'r' right-baseline
+  text(p, hgt, str, layer, opt = {}, arr = this.ents, owner = DXF_H.msp) {
+    const al = opt.align || 'l', rot = opt.rot || 0; const hj = { l: 0, c: 1, bc: 1, r: 2 }[al], vj = { l: 0, c: 2, bc: 1, r: 0 }[al];
+    const body = [[100, 'AcDbText'], [10, n6(p[0])], [20, n6(p[1])], [30, 0], [40, n6(hgt)], [1, dxfStr(str)]];
+    if (rot) body.push([50, n6(rot)]); body.push([7, 'Standard']);
+    if (hj || vj) { body.push([72, hj], [11, n6(p[0])], [21, n6(p[1])], [31, 0]); }
+    body.push([100, 'AcDbText']); if (vj) body.push([73, vj]);
+    this.ent(arr, 'TEXT', layer, owner, body);
+  }
+  image(fileRel, name, pl, Wpx, Hpx, layer) {
+    const ih = this.hd(), dh = this.hd(), rh = this.hd();
+    this._push(this.ents, [[0, 'IMAGE'], [5, ih], [330, DXF_H.msp], [100, 'AcDbEntity'], [8, layer], [100, 'AcDbRasterImage'], [90, 0],
+      [10, n6(pl.ll[0])], [20, n6(pl.ll[1])], [30, 0], [11, n6(pl.U[0])], [21, n6(pl.U[1])], [31, 0], [12, n6(pl.V[0])], [22, n6(pl.V[1])], [32, 0],
+      [13, Wpx], [23, Hpx], [340, dh], [70, 7], [280, 0], [281, 50], [282, 50], [283, 0], [360, rh], [71, 1], [91, 2], [14, -0.5], [24, -0.5], [14, Wpx - 0.5], [24, Hpx - 0.5]]);
+    this._push(this.objs, [[0, 'IMAGEDEF'], [5, dh], [102, '{ACAD_REACTORS'], [330, DXF_H.imageDict], [330, rh], [102, '}'], [330, DXF_H.imageDict], [100, 'AcDbRasterImageDef'], [90, 0],
+      [1, fileRel], [10, Wpx], [20, Hpx], [11, n6(Math.hypot(pl.U[0], pl.U[1]))], [21, n6(Math.hypot(pl.V[0], pl.V[1]))], [280, 1], [281, 0]]);
+    this._push(this.objs, [[0, 'IMAGEDEF_REACTOR'], [5, rh], [330, ih], [100, 'AcDbRasterImageDefReactor'], [90, 2], [330, ih]]);
+    let nm = name, k = 1; while (this.imgDict.some(e => e[0] === nm)) nm = name + '_' + (++k);
+    this.imgDict.push([nm, dh]);
+  }
+  target(p, label, z, s, layer) {
+    const ih = this.hd(), owner = DXF_H.msp;
+    this._push(this.ents, [[0, 'INSERT'], [5, ih], [330, owner], [100, 'AcDbEntity'], [8, layer], [100, 'AcDbBlockReference'], [66, 1], [2, 'MS_TARGET'], [10, n6(p[0])], [20, n6(p[1])], [30, 0], [41, n6(s)], [42, n6(s)], [43, n6(s)]]);
+    const attr = (tag, val, dx, dy, hh, flags) => { const ah = this.hd(); this._push(this.ents, [[0, 'ATTRIB'], [5, ah], [330, ih], [100, 'AcDbEntity'], [8, layer], [100, 'AcDbText'], [10, n6(p[0] + dx * s)], [20, n6(p[1] + dy * s)], [30, 0], [40, n6(hh * s)], [1, dxfStr(val)], [7, 'Standard'], [100, 'AcDbAttribute'], [2, tag], [70, flags]]); };
+    attr('NOME', label, 0.35, 0.35, 0.5, 0); attr('QUOTA_Z', z.toFixed(3), 0.35, -0.35, 0.3, 1);
+    this._push(this.ents, [[0, 'SEQEND'], [5, this.hd()], [330, ih], [100, 'AcDbEntity'], [8, layer]]);
+  }
+  // aligned dimension between p1,p2 (drawing coords), dimension line offset `off` along normal n (unit)
+  dim(p1, p2, nrm, off, textH, layer, decimals = 2) {
+    const name = '*D' + (++this.dimN), brh = this.hd(), bh = this.hd(), eh = this.hd();
+    const dx = p2[0] - p1[0], dy = p2[1] - p1[1], L = Math.hypot(dx, dy); if (L < 1e-6) return;
+    const ux = dx / L, uy = dy / L; const ang = Math.atan2(uy, ux) * 180 / Math.PI;
+    const q1 = [p1[0] + nrm[0] * off, p1[1] + nrm[1] * off], q2 = [p2[0] + nrm[0] * off, p2[1] + nrm[1] * off];
+    const exo = textH * 0.5, exe = textH * 0.5, asz = textH;
+    const ext = (p, q) => [[p[0] + nrm[0] * exo * Math.sign(off), p[1] + nrm[1] * exo * Math.sign(off)], [q[0] + nrm[0] * exe * Math.sign(off), q[1] + nrm[1] * exe * Math.sign(off)]];
+    const blk = [];
+    this._push(this.brs, [[0, 'BLOCK_RECORD'], [5, brh], [330, DXF_H.brTable], [100, 'AcDbSymbolTableRecord'], [100, 'AcDbBlockTableRecord'], [2, name], [340, 0]]);
+    this._push(blk, [[0, 'BLOCK'], [5, bh], [330, brh], [100, 'AcDbEntity'], [8, '0'], [100, 'AcDbBlockBegin'], [2, name], [70, 1], [10, 0], [20, 0], [30, 0], [3, name], [1, '']]);
+    const [a1, b1] = ext(p1, q1), [a2, b2] = ext(p2, q2);
+    this.line(a1, b1, '0', blk, brh); this.line(a2, b2, '0', blk, brh); this.line(q1, q2, '0', blk, brh);
+    // arrows as filled SOLID triangles pointing outward to extension lines
+    const arrow = (tip, dirx, diry) => { const bx = tip[0] + dirx * asz, by = tip[1] + diry * asz, w = asz / 6; const nx = -diry * w, ny = dirx * w; this.solid([tip, tip, [bx + nx, by + ny], [bx - nx, by - ny]], '0', blk, brh); };
+    arrow(q1, ux, uy); arrow(q2, -ux, -uy);
+    let tr = ang; if (tr > 90.0001 || tr <= -90.0001) tr += 180; if (tr > 180) tr -= 360;
+    const tsgn = (Math.abs(ang - tr) > 1) ? -1 : 1;
+    const mid = [(q1[0] + q2[0]) / 2, (q1[1] + q2[1]) / 2];
+    // text above the line (towards outside = sign(off)*n)
+    const tn = [-Math.sin(tr * Math.PI / 180), Math.cos(tr * Math.PI / 180)];
+    const tp = [mid[0] + tn[0] * textH * 0.4, mid[1] + tn[1] * textH * 0.4];
+    const label = L.toFixed(decimals);
+    this.text(tp, textH, label, '0', { align: 'bc', rot: tr }, blk, brh);
+    this.point(q1, 'Defpoints', blk, brh); this.point(p1, 'Defpoints', blk, brh); this.point(p2, 'Defpoints', blk, brh);
+    this._push(blk, [[0, 'ENDBLK'], [5, eh], [330, brh], [100, 'AcDbEntity'], [8, '0'], [100, 'AcDbBlockEnd']]);
+    this.blocks.push(...blk);
+    const dh = this.hd();
+    this._push(this.ents, [[0, 'DIMENSION'], [5, dh], [330, DXF_H.msp], [100, 'AcDbEntity'], [8, layer], [100, 'AcDbDimension'], [2, name], [10, n6(q2[0])], [20, n6(q2[1])], [30, 0],
+      [11, n6(tp[0])], [21, n6(tp[1])], [31, 0], [70, 32], [1, '<>'], [3, 'MS_QUOTE'], [100, 'AcDbAlignedDimension'], [13, n6(p1[0])], [23, n6(p1[1])], [33, 0], [14, n6(p2[0])], [24, n6(p2[1])], [34, 0], [50, n6(ang)], [100, 'AcDbRotatedDimension']]);
+  }
+  toString() {
+    if (!MS.DXF_SKELETON) throw new Error('skeleton DXF mancante');
+    const L = []; for (const [name, col] of this.layers) { if (name === '0' || name === 'Defpoints') continue;
+      this._push(L, [[0, 'LAYER'], [5, this.hd()], [330, DXF_H.layerTable], [100, 'AcDbSymbolTableRecord'], [100, 'AcDbLayerTableRecord'], [2, dxfStr(name)], [70, 0], [62, col], [6, 'Continuous'], [370, -3], [390, '13']]); }
+    const D = []; for (const [nm, h] of this.imgDict) this._push(D, [[3, dxfStr(nm)], [350, h]]);
+    const j = a => a.length ? a.join('\n') + '\n' : '';
+    let s = MS.DXF_SKELETON;
+    s = s.replace('{{LAYERS}}\n', j(L)).replace('{{BLOCK_RECORDS}}\n', j(this.brs)).replace('{{BLOCKS}}\n', j(this.blocks))
+      .replace('{{ENTITIES}}\n', j(this.ents)).replace('{{IMAGEDICT}}\n', j(D)).replace('{{OBJECTS}}\n', j(this.objs))
+      .replace('{{DIMSCALE}}', n6(this.dimscale)).replace('{{HANDSEED}}', this.h.toString(16).toUpperCase());
+    return s.replace(/\n/g, '\r\n');
+  }
+};
+
+/* ---------------- Sheet builder (one view = one elaborato) ---------------- */
+// sheet: {name, label, kind, ortho(result), tifName, scale, layerPrefix}
+MS.buildSheetGeometry = function (scan, box, sheet, opts) {
+  // Returns a list of primitive ops in local drawing coordinates, to be emitted with an offset into a DxfDoc
+  const pl = sheet.ortho.placement, S = opts.scale, mm = v => v * S / 1000;
+  const ops = [];
+  const bnd = sheet.ortho.bounds;
+  // image outline corners in drawing coords
+  const corner = (col, row) => [pl.ll[0] + pl.U[0] * col + pl.V[0] * (pl.H - row), pl.ll[1] + pl.U[1] * col + pl.V[1] * (pl.H - row)];
+  ops.push({ t: 'image', layer: 'MS_ORTOFOTO' });
+  // dimensions: content bounds along U and V
+  const txt = mm(opts.dimTextMM || 2.5);
+  if (opts.dimensions && bnd) {
+    const a = corner(bnd.c0, bnd.r1 + 1), b = corner(bnd.c1 + 1, bnd.r1 + 1), c = corner(bnd.c0, bnd.r0);
+    const ul = Math.hypot(pl.U[0], pl.U[1]), vl = Math.hypot(pl.V[0], pl.V[1]);
+    const un = [pl.U[0] / ul, pl.U[1] / ul], vn = [pl.V[0] / vl, pl.V[1] / vl];
+    ops.push({ t: 'dim', p1: a, p2: b, n: [-vn[0], -vn[1]], off: txt * 4, h: txt, layer: 'MS_QUOTE' });
+    ops.push({ t: 'dim', p1: c, p2: a, n: [-un[0], -un[1]], off: txt * 4, h: txt, layer: 'MS_QUOTE' });
+  }
+  // targets
+  if (opts.targets !== false && scan.manifest.targets && scan.manifest.targets.length) {
+    const s = mm(opts.targetCrossMM || 5);
+    for (const t of scan.manifest.targets) {
+      const q = pl.toPlane(t.x, t.y, t.z);
+      if (pl.kind === 'elev' && !q.inside && !opts.targetsAllInElevations) continue;
+      if (pl.kind === 'plan' && !q.inside && !opts.targetsOutsideBoxInPlan) {
+        const h = pl.frame.h, p = pl.frame.toBox(t.x, t.y, t.z); if (Math.abs(p[0]) > h[0] || Math.abs(p[1]) > h[1]) continue; }
+      const d = pl.map(q.rr, q.uu);
+      ops.push({ t: 'target', p: d, label: t.id || ('T' + String(t.number).padStart(2, '0')), z: t.z, s, layer: 'MS_TARGET' });
+    }
+  }
+  // georef (plan only)
+  const geo = scan.manifest.geo;
+  const ext = MS.sheetExtent(pl);
+  if (pl.kind === 'plan' && geo && geo.origin && opts.georef !== false) {
+    const g = MS.geoXform(geo);
+    const o = opts.utm ? [geo.origin.E, geo.origin.N] : [0, 0];
+    const north = opts.utm ? [0, 1] : g.northLocal;
+    ops.push({ t: 'point', p: o, layer: 'MS_GEOREF' });
+    const L = mm(15), base = [ext.x1 + mm(15), ext.y1 - mm(25)];
+    const tip = [base[0] + north[0] * L, base[1] + north[1] * L], w = [north[1] * L * 0.25, -north[0] * L * 0.25];
+    ops.push({ t: 'poly', pts: [tip, [base[0] + w[0], base[1] + w[1]], [base[0] - w[0], base[1] - w[1]]], closed: true, layer: 'MS_GEOREF' });
+    ops.push({ t: 'text', p: [tip[0] + north[0] * mm(2), tip[1] + north[1] * mm(2)], h: mm(3.5), s: 'N', align: 'bc', layer: 'MS_GEOREF' });
+    ops.push({ t: 'text', p: [o[0] + mm(2), o[1] + mm(2)], h: mm(2), s: `E ${geo.origin.E.toFixed(2)}  N ${geo.origin.N.toFixed(2)}  ${geo.crs || 'EPSG:6707'}`, layer: 'MS_GEOREF' });
+  }
+  // title block (cartiglio) 180x40 mm, below-right of drawing
+  const tb = opts.titleBlock || {}; const TW = mm(180), TH = mm(40);
+  const x1 = ext.x1, y0 = ext.y0 - mm(30) - TH, x0 = x1 - TW;
+  const L2 = 'MS_CARTIGLIO';
+  ops.push({ t: 'poly', pts: [[x0, y0], [x1, y0], [x1, y0 + TH], [x0, y0 + TH]], closed: true, layer: L2 });
+  ops.push({ t: 'line', a: [x0, y0 + TH / 2], b: [x1, y0 + TH / 2], layer: L2 });
+  ops.push({ t: 'line', a: [x0 + TW * 0.6, y0], b: [x0 + TW * 0.6, y0 + TH], layer: L2 });
+  const th = mm(3.5), ts = mm(2.2), pad = mm(3);
+  const m = scan.manifest, proc = m.processing || {};
+  ops.push({ t: 'text', p: [x0 + pad, y0 + TH - pad - th], h: th, s: (m.project || '') + ' - ' + (m.scan || ''), layer: L2 });
+  ops.push({ t: 'text', p: [x0 + pad, y0 + TH / 2 + pad], h: ts, s: (tb.studio || '') + (tb.tecnico ? '  |  ' + tb.tecnico : ''), layer: L2 });
+  ops.push({ t: 'text', p: [x0 + pad, y0 + TH / 2 - pad - th], h: th, s: sheet.label, layer: L2 });
+  ops.push({ t: 'text', p: [x0 + pad, y0 + pad], h: ts, s: `${opts.t('dxf_scale')} 1:${S}   ${opts.t('dxf_date')} ${opts.date}`, layer: L2 });
+  ops.push({ t: 'text', p: [x0 + TW * 0.6 + pad, y0 + TH - pad - ts], h: ts, s: `${m.versionLabel || ''}`, layer: L2 });
+  ops.push({ t: 'text', p: [x0 + TW * 0.6 + pad, y0 + TH / 2 + pad], h: ts, s: `${opts.t('dxf_scalef')} ${proc.scaleFactor != null ? proc.scaleFactor.toFixed(5) : '-'}  RMS ${proc.registrationRMS_m != null ? (proc.registrationRMS_m * 1000).toFixed(1) + ' mm' : '-'}`, layer: L2 });
+  ops.push({ t: 'text', p: [x0 + TW * 0.6 + pad, y0 + TH / 2 - pad - ts], h: ts, s: opts.utm ? 'RDN2008 / UTM 32N' : opts.t('dxf_local'), layer: L2 });
+  ops.push({ t: 'text', p: [x0 + TW * 0.6 + pad, y0 + pad], h: ts, s: 'MaterScan Desk', layer: L2 });
+  if (tb.note) ops.push({ t: 'text', p: [x0, y0 - pad - ts], h: ts, s: tb.note, layer: L2 });
+  // overall sheet extent
+  const ext2 = { x0: Math.min(ext.x0 - mm(30), x0), x1: Math.max(ext.x1 + mm(40), x1), y0: y0 - mm(10), y1: ext.y1 + mm(10) };
+  return { ops, extent: ext2 };
+};
+MS.sheetExtent = function (pl) {
+  const cs = [[0, 0], [pl.W, 0], [0, pl.H], [pl.W, pl.H]].map(([c, r]) => [pl.ll[0] + pl.U[0] * c + pl.V[0] * r, pl.ll[1] + pl.U[1] * c + pl.V[1] * r]);
+  return { x0: Math.min(...cs.map(p => p[0])), x1: Math.max(...cs.map(p => p[0])), y0: Math.min(...cs.map(p => p[1])), y1: Math.max(...cs.map(p => p[1])) };
+};
+// emit sheet ops into doc with offset and layer prefix
+MS.emitSheet = function (doc, sheet, geom, off, prefix, imgRel) {
+  const P = p => [p[0] + off[0], p[1] + off[1]];
+  const L = base => doc.layer((prefix || '') + base, base);
+  const pl = sheet.ortho.placement;
+  const ds = { decimals: 2 };
+  for (const o of geom.ops) {
+    if (o.t === 'image') { const pl2 = Object.assign({}, pl, { ll: P(pl.ll) }); doc.image(imgRel, sheet.tifName.replace(/\.tif$/, ''), pl2, pl.W, pl.H, L(o.layer)); }
+    else if (o.t === 'dim') doc.dim(P(o.p1), P(o.p2), o.n, o.off, o.h, L(o.layer), ds.decimals);
+    else if (o.t === 'target') doc.target(P(o.p), o.label, o.z, o.s, L(o.layer));
+    else if (o.t === 'point') doc.point(P(o.p), L(o.layer));
+    else if (o.t === 'poly') doc.poly(o.pts.map(P), o.closed, L(o.layer));
+    else if (o.t === 'line') doc.line(P(o.a), P(o.b), L(o.layer));
+    else if (o.t === 'text') doc.text(P(o.p), o.h, o.s, L(o.layer), { align: o.align });
+  }
+};
+
+/* ---------------- ZIP writer (stored, zip64 when needed) ---------------- */
+MS.ZipWriter = class {
+  constructor() { this.parts = []; this.cd = []; this.offset = 0; this.enc = new TextEncoder(); }
+  // chunks: array of Uint8Array (already computed)
+  add(path, chunks) {
+    let crc = 0, size = 0; for (const c of chunks) { crc = MS.crc32(crc, c); size += c.length; }
+    const name = this.enc.encode(path), big = size >= 0xFFFFFFFF || this.offset >= 0xFFFFFFFF;
+    const extraLen = big ? 20 : 0;
+    const lh = new DataView(new ArrayBuffer(30 + name.length + extraLen));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, big ? 45 : 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+    lh.setUint16(10, 0, true); lh.setUint16(12, 0x21, true); lh.setUint32(14, crc, true);
+    lh.setUint32(18, big ? 0xFFFFFFFF : size, true); lh.setUint32(22, big ? 0xFFFFFFFF : size, true);
+    lh.setUint16(26, name.length, true); lh.setUint16(28, extraLen, true);
+    new Uint8Array(lh.buffer).set(name, 30);
+    if (big) { lh.setUint16(30 + name.length, 1, true); lh.setUint16(32 + name.length, 16, true); lh.setBigUint64(34 + name.length, BigInt(size), true); lh.setBigUint64(42 + name.length, BigInt(size), true); }
+    this.cd.push({ name, crc, size, offset: this.offset });
+    this.parts.push(new Uint8Array(lh.buffer), ...chunks);
+    this.offset += lh.byteLength + size;
+  }
+  finish() {
+    const cdStart = this.offset; let cdLen = 0;
+    for (const e of this.cd) {
+      const big = e.size >= 0xFFFFFFFF || e.offset >= 0xFFFFFFFF; const xl = big ? 28 : 0;
+      const h = new DataView(new ArrayBuffer(46 + e.name.length + xl));
+      h.setUint32(0, 0x02014b50, true); h.setUint16(4, 45, true); h.setUint16(6, big ? 45 : 20, true); h.setUint16(8, 0x0800, true); h.setUint16(10, 0, true);
+      h.setUint16(12, 0, true); h.setUint16(14, 0x21, true); h.setUint32(16, e.crc, true);
+      h.setUint32(20, big ? 0xFFFFFFFF : e.size, true); h.setUint32(24, big ? 0xFFFFFFFF : e.size, true);
+      h.setUint16(28, e.name.length, true); h.setUint16(30, xl, true); h.setUint32(42, big ? 0xFFFFFFFF : e.offset, true);
+      new Uint8Array(h.buffer).set(e.name, 46);
+      if (big) { const q = 46 + e.name.length; h.setUint16(q, 1, true); h.setUint16(q + 2, 24, true); h.setBigUint64(q + 4, BigInt(e.size), true); h.setBigUint64(q + 12, BigInt(e.size), true); h.setBigUint64(q + 20, BigInt(e.offset), true); }
+      this.parts.push(new Uint8Array(h.buffer)); cdLen += h.byteLength;
+    }
+    const need64 = cdStart >= 0xFFFFFFFF || this.cd.length >= 0xFFFF;
+    if (need64) {
+      const z = new DataView(new ArrayBuffer(56 + 20));
+      z.setUint32(0, 0x06064b50, true); z.setBigUint64(4, 44n, true); z.setUint16(12, 45, true); z.setUint16(14, 45, true);
+      z.setBigUint64(24, BigInt(this.cd.length), true); z.setBigUint64(32, BigInt(this.cd.length), true); z.setBigUint64(40, BigInt(cdLen), true); z.setBigUint64(48, BigInt(cdStart), true);
+      z.setUint32(56, 0x07064b50, true); z.setBigUint64(64, BigInt(cdStart + cdLen), true); z.setUint32(72, 1, true);
+      this.parts.push(new Uint8Array(z.buffer));
+    }
+    const e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, Math.min(this.cd.length, 0xFFFF), true); e.setUint16(10, Math.min(this.cd.length, 0xFFFF), true);
+    e.setUint32(12, cdLen, true); e.setUint32(16, need64 ? 0xFFFFFFFF : cdStart, true);
+    this.parts.push(new Uint8Array(e.buffer));
+    return this.parts;
+  }
+};
+
+/* ---------------- Info text ---------------- */
+MS.infoText = function (scan, extra) {
+  const m = scan.manifest, p = m.processing || {};
+  const L = [
+    'MaterScan Desk – export', '',
+    'Data export: ' + new Date().toISOString(),
+    'Progetto: ' + (m.project || ''), 'Rilievo: ' + (m.scan || ''), 'Versione: ' + (m.versionLabel || '') + (m.versionId ? ' (' + m.versionId + ')' : ''),
+    'Scansione creata: ' + (m.createdAt || '–'), 'Pacchetto esportato: ' + (m.exportedAt || '–'),
+    'Dispositivo: ' + ((m.device && (m.device.model + ' ' + (m.device.os || ''))) || '–'), 'App: ' + ((m.app && (m.app.name + ' ' + m.app.version + ' (' + m.app.build + ')')) || '–'),
+    'Punti totali: ' + scan.count,
+    'Fattore di scala: ' + (p.scaleFactor != null ? p.scaleFactor : '–') + (p.scaleTargets ? ' (target ' + p.scaleTargets.join('–') + ', distanza reale ' + p.realDistance_m + ' m)' : ''),
+    'Errore residuo scala: ' + (p.scaleResidual_m != null ? (p.scaleResidual_m * 1000).toFixed(1) + ' mm' : '–'),
+    'RMS registrazione: ' + (p.registrationRMS_m != null ? (p.registrationRMS_m * 1000).toFixed(1) + ' mm' : '–'),
+    'Sistema di riferimento: ' + (extra.utm ? 'RDN2008 / UTM 32N (EPSG:6707) – pianta' : 'CAD locale Z-up, metri'),
+  ];
+  if (m.geo) L.push('GPS: ' + m.geo.lat + ', ' + m.geo.lon + ' ±' + m.geo.horizontalAccuracy_m + ' m; azimut asse Y ' + m.geo.bearingLocalY_deg + '°');
+  for (const [k, v] of Object.entries(extra.lines || {})) L.push(k + ': ' + v);
+  L.push('', 'Nota: precisione tipica LiDAR iPhone ±1–2 cm su brevi distanze; possibile deriva su ambienti lunghi.');
+  return L.join('\r\n') + '\r\n';
+};
+
+
+
+MS.DXF_SKELETON = "  0\nSECTION\n  2\nHEADER\n  9\n$ACADVER\n  1\nAC1015\n  9\n$ACADMAINTVER\n 70\n6\n  9\n$DWGCODEPAGE\n  3\nANSI_1252\n  9\n$INSBASE\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$EXTMIN\n 10\n1e+20\n 20\n1e+20\n 30\n1e+20\n  9\n$EXTMAX\n 10\n-1e+20\n 20\n-1e+20\n 30\n-1e+20\n  9\n$LIMMIN\n 10\n0.0\n 20\n0.0\n  9\n$LIMMAX\n 10\n420.0\n 20\n297.0\n  9\n$ORTHOMODE\n 70\n0\n  9\n$REGENMODE\n 70\n1\n  9\n$FILLMODE\n 70\n1\n  9\n$QTEXTMODE\n 70\n0\n  9\n$MIRRTEXT\n 70\n1\n  9\n$LTSCALE\n 40\n1.0\n  9\n$ATTMODE\n 70\n1\n  9\n$TEXTSIZE\n 40\n2.5\n  9\n$TRACEWID\n 40\n1.0\n  9\n$TEXTSTYLE\n  7\nStandard\n  9\n$CLAYER\n  8\n0\n  9\n$CELTYPE\n  6\nByLayer\n  9\n$CECOLOR\n 62\n256\n  9\n$CELTSCALE\n 40\n1.0\n  9\n$DISPSILH\n 70\n0\n  9\n$DIMSCALE\n 40\n1.0\n  9\n$DIMASZ\n 40\n2.5\n  9\n$DIMEXO\n 40\n0.625\n  9\n$DIMDLI\n 40\n3.75\n  9\n$DIMRND\n 40\n0.0\n  9\n$DIMDLE\n 40\n0.0\n  9\n$DIMEXE\n 40\n1.25\n  9\n$DIMTP\n 40\n0.0\n  9\n$DIMTM\n 40\n0.0\n  9\n$DIMTXT\n 40\n2.5\n  9\n$DIMCEN\n 40\n2.5\n  9\n$DIMTSZ\n 40\n0.0\n  9\n$DIMTOL\n 70\n0\n  9\n$DIMLIM\n 70\n0\n  9\n$DIMTIH\n 70\n0\n  9\n$DIMTOH\n 70\n0\n  9\n$DIMSE1\n 70\n0\n  9\n$DIMSE2\n 70\n0\n  9\n$DIMTAD\n 70\n1\n  9\n$DIMZIN\n 70\n8\n  9\n$DIMBLK\n  1\n\n  9\n$DIMASO\n 70\n1\n  9\n$DIMSHO\n 70\n1\n  9\n$DIMPOST\n  1\n\n  9\n$DIMAPOST\n  1\n\n  9\n$DIMALT\n 70\n0\n  9\n$DIMALTD\n 70\n3\n  9\n$DIMALTF\n 40\n0.03937007874\n  9\n$DIMLFAC\n 40\n1.0\n  9\n$DIMTOFL\n 70\n1\n  9\n$DIMTVP\n 40\n0.0\n  9\n$DIMTIX\n 70\n0\n  9\n$DIMSOXD\n 70\n0\n  9\n$DIMSAH\n 70\n0\n  9\n$DIMBLK1\n  1\n\n  9\n$DIMBLK2\n  1\n\n  9\n$DIMSTYLE\n  2\nMS_QUOTE\n  9\n$DIMCLRD\n 70\n0\n  9\n$DIMCLRE\n 70\n0\n  9\n$DIMCLRT\n 70\n0\n  9\n$DIMTFAC\n 40\n1.0\n  9\n$DIMGAP\n 40\n0.625\n  9\n$DIMJUST\n 70\n0\n  9\n$DIMSD1\n 70\n0\n  9\n$DIMSD2\n 70\n0\n  9\n$DIMTOLJ\n 70\n0\n  9\n$DIMTZIN\n 70\n8\n  9\n$DIMALTZ\n 70\n0\n  9\n$DIMALTTZ\n 70\n0\n  9\n$DIMUPT\n 70\n0\n  9\n$DIMDEC\n 70\n2\n  9\n$DIMTDEC\n 70\n2\n  9\n$DIMALTU\n 70\n2\n  9\n$DIMALTTD\n 70\n3\n  9\n$DIMTXSTY\n  7\nStandard\n  9\n$DIMAUNIT\n 70\n0\n  9\n$DIMADEC\n 70\n0\n  9\n$DIMALTRND\n 40\n0.0\n  9\n$DIMAZIN\n 70\n0\n  9\n$DIMDSEP\n 70\n44\n  9\n$DIMATFIT\n 70\n3\n  9\n$DIMFRAC\n 70\n0\n  9\n$DIMLDRBLK\n  1\n\n  9\n$DIMLUNIT\n 70\n2\n  9\n$DIMLWD\n 70\n-2\n  9\n$DIMLWE\n 70\n-2\n  9\n$DIMTMOVE\n 70\n0\n  9\n$LUNITS\n 70\n2\n  9\n$LUPREC\n 70\n4\n  9\n$SKETCHINC\n 40\n1.0\n  9\n$FILLETRAD\n 40\n10.0\n  9\n$AUNITS\n 70\n0\n  9\n$AUPREC\n 70\n2\n  9\n$MENU\n  1\n.\n  9\n$ELEVATION\n 40\n0.0\n  9\n$PELEVATION\n 40\n0.0\n  9\n$THICKNESS\n 40\n0.0\n  9\n$LIMCHECK\n 70\n0\n  9\n$CHAMFERA\n 40\n0.0\n  9\n$CHAMFERB\n 40\n0.0\n  9\n$CHAMFERC\n 40\n0.0\n  9\n$CHAMFERD\n 40\n0.0\n  9\n$SKPOLY\n 70\n0\n  9\n$TDCREATE\n 40\n2461366.7600462963\n  9\n$TDUCREATE\n 40\n2458532.153996898\n  9\n$TDUPDATE\n 40\n2461366.7600462963\n  9\n$TDUUPDATE\n 40\n2458532.1544311\n  9\n$TDINDWG\n 40\n0.0\n  9\n$TDUSRTIMER\n 40\n0.0\n  9\n$USRTIMER\n 70\n1\n  9\n$ANGBASE\n 50\n0.0\n  9\n$ANGDIR\n 70\n0\n  9\n$PDMODE\n 70\n0\n  9\n$PDSIZE\n 40\n0.0\n  9\n$PLINEWID\n 40\n0.0\n  9\n$SPLFRAME\n 70\n0\n  9\n$SPLINETYPE\n 70\n6\n  9\n$SPLINESEGS\n 70\n8\n  9\n$HANDSEED\n  5\n{{HANDSEED}}\n  9\n$SURFTAB1\n 70\n6\n  9\n$SURFTAB2\n 70\n6\n  9\n$SURFTYPE\n 70\n6\n  9\n$SURFU\n 70\n6\n  9\n$SURFV\n 70\n6\n  9\n$UCSBASE\n  2\n\n  9\n$UCSNAME\n  2\n\n  9\n$UCSORG\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$UCSXDIR\n 10\n1.0\n 20\n0.0\n 30\n0.0\n  9\n$UCSYDIR\n 10\n0.0\n 20\n1.0\n 30\n0.0\n  9\n$UCSORTHOREF\n  2\n\n  9\n$UCSORTHOVIEW\n 70\n0\n  9\n$UCSORGTOP\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$UCSORGBOTTOM\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$UCSORGLEFT\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$UCSORGRIGHT\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$UCSORGFRONT\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$UCSORGBACK\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSBASE\n  2\n\n  9\n$PUCSNAME\n  2\n\n  9\n$PUCSORG\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSXDIR\n 10\n1.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSYDIR\n 10\n0.0\n 20\n1.0\n 30\n0.0\n  9\n$PUCSORTHOREF\n  2\n\n  9\n$PUCSORTHOVIEW\n 70\n0\n  9\n$PUCSORGTOP\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSORGBOTTOM\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSORGLEFT\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSORGRIGHT\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSORGFRONT\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSORGBACK\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$USERI1\n 70\n0\n  9\n$USERI2\n 70\n0\n  9\n$USERI3\n 70\n0\n  9\n$USERI4\n 70\n0\n  9\n$USERI5\n 70\n0\n  9\n$USERR1\n 40\n0.0\n  9\n$USERR2\n 40\n0.0\n  9\n$USERR3\n 40\n0.0\n  9\n$USERR4\n 40\n0.0\n  9\n$USERR5\n 40\n0.0\n  9\n$WORLDVIEW\n 70\n1\n  9\n$SHADEDGE\n 70\n3\n  9\n$SHADEDIF\n 70\n70\n  9\n$TILEMODE\n 70\n1\n  9\n$MAXACTVP\n 70\n64\n  9\n$PINSBASE\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PLIMCHECK\n 70\n0\n  9\n$PEXTMIN\n 10\n1e+20\n 20\n1e+20\n 30\n1e+20\n  9\n$PEXTMAX\n 10\n-1e+20\n 20\n-1e+20\n 30\n-1e+20\n  9\n$PLIMMIN\n 10\n0.0\n 20\n0.0\n  9\n$PLIMMAX\n 10\n420.0\n 20\n297.0\n  9\n$UNITMODE\n 70\n0\n  9\n$VISRETAIN\n 70\n1\n  9\n$PLINEGEN\n 70\n0\n  9\n$PSLTSCALE\n 70\n1\n  9\n$TREEDEPTH\n 70\n3020\n  9\n$CMLSTYLE\n  2\nStandard\n  9\n$CMLJUST\n 70\n0\n  9\n$CMLSCALE\n 40\n20.0\n  9\n$PROXYGRAPHICS\n 70\n1\n  9\n$MEASUREMENT\n 70\n1\n  9\n$CELWEIGHT\n370\n-1\n  9\n$ENDCAPS\n280\n0\n  9\n$JOINSTYLE\n280\n0\n  9\n$LWDISPLAY\n290\n0\n  9\n$INSUNITS\n 70\n6\n  9\n$HYPERLINKBASE\n  1\n\n  9\n$STYLESHEET\n  1\n\n  9\n$XEDIT\n290\n1\n  9\n$CEPSNTYPE\n380\n0\n  9\n$PSTYLEMODE\n290\n1\n  9\n$FINGERPRINTGUID\n  2\n{040D50F6-AA64-43DB-BF5D-855DE6C3D70B}\n  9\n$VERSIONGUID\n  2\n{55C2EE8B-E050-4B16-845B-BFAC2C7EBE38}\n  9\n$EXTNAMES\n290\n1\n  9\n$PSVPSCALE\n 40\n0.0\n  9\n$OLESTARTUP\n290\n0\n  0\nENDSEC\n  0\nSECTION\n  2\nCLASSES\n  0\nCLASS\n  1\nACDBDICTIONARYWDFLT\n  2\nAcDbDictionaryWithDefault\n  3\nObjectDBX Classes\n 90\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nSUN\n  2\nAcDbSun\n  3\nSCENEOE\n 90\n1153\n280\n0\n281\n0\n  0\nCLASS\n  1\nVISUALSTYLE\n  2\nAcDbVisualStyle\n  3\nObjectDBX Classes\n 90\n4095\n280\n0\n281\n0\n  0\nCLASS\n  1\nMATERIAL\n  2\nAcDbMaterial\n  3\nObjectDBX Classes\n 90\n1153\n280\n0\n281\n0\n  0\nCLASS\n  1\nSCALE\n  2\nAcDbScale\n  3\nObjectDBX Classes\n 90\n1153\n280\n0\n281\n0\n  0\nCLASS\n  1\nTABLESTYLE\n  2\nAcDbTableStyle\n  3\nObjectDBX Classes\n 90\n4095\n280\n0\n281\n0\n  0\nCLASS\n  1\nMLEADERSTYLE\n  2\nAcDbMLeaderStyle\n  3\nACDB_MLEADERSTYLE_CLASS\n 90\n4095\n280\n0\n281\n0\n  0\nCLASS\n  1\nDICTIONARYVAR\n  2\nAcDbDictionaryVar\n  3\nObjectDBX Classes\n 90\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nCELLSTYLEMAP\n  2\nAcDbCellStyleMap\n  3\nObjectDBX Classes\n 90\n1152\n280\n0\n281\n0\n  0\nCLASS\n  1\nMENTALRAYRENDERSETTINGS\n  2\nAcDbMentalRayRenderSettings\n  3\nSCENEOE\n 90\n1024\n280\n0\n281\n0\n  0\nCLASS\n  1\nACDBDETAILVIEWSTYLE\n  2\nAcDbDetailViewStyle\n  3\nObjectDBX Classes\n 90\n1025\n280\n0\n281\n0\n  0\nCLASS\n  1\nACDBSECTIONVIEWSTYLE\n  2\nAcDbSectionViewStyle\n  3\nObjectDBX Classes\n 90\n1025\n280\n0\n281\n0\n  0\nCLASS\n  1\nRASTERVARIABLES\n  2\nAcDbRasterVariables\n  3\nISM\n 90\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nACDBPLACEHOLDER\n  2\nAcDbPlaceHolder\n  3\nObjectDBX Classes\n 90\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nLAYOUT\n  2\nAcDbLayout\n  3\nObjectDBX Classes\n 90\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nIMAGE\n  2\nAcDbRasterImage\n  3\nISM\n 90\n2175\n280\n0\n281\n1\n  0\nCLASS\n  1\nIMAGEDEF\n  2\nAcDbRasterImageDef\n  3\nISM\n 90\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nIMAGEDEF_REACTOR\n  2\nAcDbRasterImageDefReactor\n  3\nISM\n 90\n1\n280\n0\n281\n0\n  0\nENDSEC\n  0\nSECTION\n  2\nTABLES\n  0\nTABLE\n  2\nVPORT\n  5\n8\n330\n0\n100\nAcDbSymbolTable\n 70\n1\n  0\nVPORT\n  5\n23\n330\n8\n100\nAcDbSymbolTableRecord\n100\nAcDbViewportTableRecord\n  2\n*Active\n 70\n0\n 10\n0.0\n 20\n0.0\n 11\n1.0\n 21\n1.0\n 12\n0.0\n 22\n0.0\n 13\n0.0\n 23\n0.0\n 14\n0.5\n 24\n0.5\n 15\n0.5\n 25\n0.5\n 16\n0.0\n 26\n0.0\n 36\n1.0\n 17\n0.0\n 27\n0.0\n 37\n0.0\n 40\n1000.0\n 41\n1.34\n 42\n50.0\n 43\n0.0\n 44\n0.0\n 50\n0.0\n 51\n0.0\n 71\n0\n 72\n1000\n 73\n1\n 74\n3\n 75\n0\n 76\n0\n 77\n0\n 78\n0\n281\n0\n 65\n0\n146\n0.0\n  0\nENDTAB\n  0\nTABLE\n  2\nLTYPE\n  5\n2\n330\n0\n100\nAcDbSymbolTable\n 70\n3\n  0\nLTYPE\n  5\n24\n330\n2\n100\nAcDbSymbolTableRecord\n100\nAcDbLinetypeTableRecord\n  2\nByBlock\n 70\n0\n  3\n\n 72\n65\n 73\n0\n 40\n0.0\n  0\nLTYPE\n  5\n25\n330\n2\n100\nAcDbSymbolTableRecord\n100\nAcDbLinetypeTableRecord\n  2\nByLayer\n 70\n0\n  3\n\n 72\n65\n 73\n0\n 40\n0.0\n  0\nLTYPE\n  5\n26\n330\n2\n100\nAcDbSymbolTableRecord\n100\nAcDbLinetypeTableRecord\n  2\nContinuous\n 70\n0\n  3\n\n 72\n65\n 73\n0\n 40\n0.0\n  0\nENDTAB\n  0\nTABLE\n  2\nLAYER\n  5\n1\n330\n0\n100\nAcDbSymbolTable\n 70\n2\n  0\nLAYER\n  5\n27\n330\n1\n100\nAcDbSymbolTableRecord\n100\nAcDbLayerTableRecord\n  2\n0\n 70\n0\n 62\n7\n  6\nContinuous\n370\n-3\n390\n13\n  0\nLAYER\n  5\n28\n330\n1\n100\nAcDbSymbolTableRecord\n100\nAcDbLayerTableRecord\n  2\nDefpoints\n 70\n0\n 62\n7\n  6\nContinuous\n290\n0\n370\n-3\n390\n13\n{{LAYERS}}\n  0\nENDTAB\n  0\nTABLE\n  2\nSTYLE\n  5\n5\n330\n0\n100\nAcDbSymbolTable\n 70\n1\n  0\nSTYLE\n  5\n29\n330\n5\n100\nAcDbSymbolTableRecord\n100\nAcDbTextStyleTableRecord\n  2\nStandard\n 70\n0\n 40\n0.0\n 41\n1.0\n 50\n0.0\n 71\n0\n 42\n2.5\n  3\ntxt\n  4\n\n  0\nENDTAB\n  0\nTABLE\n  2\nVIEW\n  5\n7\n330\n0\n100\nAcDbSymbolTable\n 70\n0\n  0\nENDTAB\n  0\nTABLE\n  2\nUCS\n  5\n6\n330\n0\n100\nAcDbSymbolTable\n 70\n0\n  0\nENDTAB\n  0\nTABLE\n  2\nAPPID\n  5\n3\n330\n0\n100\nAcDbSymbolTable\n 70\n3\n  0\nAPPID\n  5\n2A\n330\n3\n100\nAcDbSymbolTableRecord\n100\nAcDbRegAppTableRecord\n  2\nACAD\n 70\n0\n  0\nAPPID\n  5\n59\n330\n3\n100\nAcDbSymbolTableRecord\n100\nAcDbRegAppTableRecord\n  2\nHATCHBACKGROUNDCOLOR\n 70\n0\n  0\nAPPID\n  5\n5A\n330\n3\n100\nAcDbSymbolTableRecord\n100\nAcDbRegAppTableRecord\n  2\nEZDXF\n 70\n0\n  0\nENDTAB\n  0\nTABLE\n  2\nDIMSTYLE\n  5\n4\n330\n0\n100\nAcDbSymbolTable\n 70\n2\n100\nAcDbDimStyleTable\n  0\nDIMSTYLE\n105\n2B\n330\n4\n100\nAcDbSymbolTableRecord\n100\nAcDbDimStyleTableRecord\n  2\nStandard\n 70\n0\n  3\n\n  4\n\n 40\n1.0\n 41\n2.5\n 42\n0.625\n 43\n3.75\n 44\n1.25\n 45\n0.0\n 46\n0.0\n 47\n0.0\n 48\n0.0\n140\n2.5\n141\n2.5\n142\n0.0\n143\n0.03937007874\n144\n1.0\n145\n0.0\n146\n1.0\n147\n0.625\n148\n0.0\n 71\n0\n 72\n0\n 73\n0\n 74\n0\n 75\n0\n 76\n0\n 77\n1\n 78\n8\n 79\n3\n170\n0\n171\n3\n172\n1\n173\n0\n174\n0\n175\n0\n176\n0\n177\n0\n178\n0\n179\n2\n271\n2\n272\n2\n273\n2\n274\n3\n275\n0\n276\n0\n277\n2\n278\n44\n279\n0\n280\n0\n281\n0\n282\n0\n283\n0\n284\n8\n285\n0\n286\n0\n288\n0\n289\n3\n371\n-2\n372\n-2\n  0\nDIMSTYLE\n105\n2F\n330\n4\n100\nAcDbSymbolTableRecord\n100\nAcDbDimStyleTableRecord\n  2\nMS_QUOTE\n 70\n0\n  3\n\n  4\n\n 40\n{{DIMSCALE}}\n 41\n2.5\n 42\n1.25\n 43\n3.75\n 44\n1.25\n 45\n0.0\n 46\n0.0\n 47\n0.0\n 48\n0.0\n140\n2.5\n141\n2.5\n142\n0.0\n143\n0.03937007874\n144\n1.0\n145\n0.0\n146\n1.0\n147\n0.8\n148\n0.0\n 71\n0\n 72\n0\n 73\n0\n 74\n0\n 75\n0\n 76\n0\n 77\n1\n 78\n8\n 79\n3\n170\n0\n171\n3\n172\n1\n173\n0\n174\n0\n175\n0\n176\n0\n177\n0\n178\n0\n179\n2\n271\n2\n272\n2\n273\n2\n274\n3\n275\n0\n276\n0\n277\n2\n278\n44\n279\n0\n280\n0\n281\n0\n282\n0\n283\n0\n284\n8\n285\n0\n286\n0\n288\n0\n289\n3\n371\n-2\n372\n-2\n  0\nENDTAB\n  0\nTABLE\n  2\nBLOCK_RECORD\n  5\n9\n330\n0\n100\nAcDbSymbolTable\n 70\n5\n  0\nBLOCK_RECORD\n  5\n17\n330\n9\n100\nAcDbSymbolTableRecord\n100\nAcDbBlockTableRecord\n  2\n*Model_Space\n340\n1A\n  0\nBLOCK_RECORD\n  5\n1B\n330\n9\n100\nAcDbSymbolTableRecord\n100\nAcDbBlockTableRecord\n  2\n*Paper_Space\n340\n1E\n  0\nBLOCK_RECORD\n  5\n30\n330\n9\n100\nAcDbSymbolTableRecord\n100\nAcDbBlockTableRecord\n  2\nMS_TARGET\n340\n0\n  0\nBLOCK_RECORD\n  5\n44\n330\n9\n100\nAcDbSymbolTableRecord\n100\nAcDbBlockTableRecord\n  2\n_CLOSEDFILLED\n340\n0\n{{BLOCK_RECORDS}}\n  0\nENDTAB\n  0\nENDSEC\n  0\nSECTION\n  2\nBLOCKS\n  0\nBLOCK\n  5\n18\n330\n17\n100\nAcDbEntity\n  8\n0\n100\nAcDbBlockBegin\n  2\n*Model_Space\n 70\n0\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  3\n*Model_Space\n  1\n\n  0\nENDBLK\n  5\n19\n330\n17\n100\nAcDbEntity\n  8\n0\n100\nAcDbBlockEnd\n  0\nBLOCK\n  5\n1C\n330\n1B\n100\nAcDbEntity\n  8\n0\n100\nAcDbBlockBegin\n  2\n*Paper_Space\n 70\n0\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  3\n*Paper_Space\n  1\n\n  0\nENDBLK\n  5\n1D\n330\n1B\n100\nAcDbEntity\n  8\n0\n100\nAcDbBlockEnd\n  0\nBLOCK\n  5\n31\n330\n30\n100\nAcDbEntity\n  8\n0\n100\nAcDbBlockBegin\n  2\nMS_TARGET\n 70\n2\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  3\nMS_TARGET\n  1\n\n  0\nPOINT\n  5\n33\n330\n30\n100\nAcDbEntity\n  8\n0\n100\nAcDbPoint\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  0\nLINE\n  5\n34\n330\n30\n100\nAcDbEntity\n  8\n0\n100\nAcDbLine\n 10\n-0.5\n 20\n0.0\n 30\n0.0\n 11\n0.5\n 21\n0.0\n 31\n0.0\n  0\nLINE\n  5\n35\n330\n30\n100\nAcDbEntity\n  8\n0\n100\nAcDbLine\n 10\n0.0\n 20\n-0.5\n 30\n0.0\n 11\n0.0\n 21\n0.5\n 31\n0.0\n  0\nCIRCLE\n  5\n36\n330\n30\n100\nAcDbEntity\n  8\n0\n100\nAcDbCircle\n 10\n0.0\n 20\n0.0\n 30\n0.0\n 40\n0.25\n  0\nATTDEF\n  5\n37\n330\n30\n100\nAcDbEntity\n  8\n0\n100\nAcDbText\n 10\n0.35\n 20\n0.35\n 30\n0.0\n 40\n0.5\n  1\n\n100\nAcDbAttributeDefinition\n  3\n\n  2\nNOME\n 70\n0\n  0\nATTDEF\n  5\n38\n330\n30\n100\nAcDbEntity\n  8\n0\n100\nAcDbText\n 10\n0.35\n 20\n-0.35\n 30\n0.0\n 40\n0.3\n  1\n\n100\nAcDbAttributeDefinition\n  3\n\n  2\nQUOTA_Z\n 70\n1\n  0\nENDBLK\n  5\n32\n330\n30\n100\nAcDbEntity\n  8\n0\n100\nAcDbBlockEnd\n  0\nBLOCK\n  5\n45\n330\n44\n100\nAcDbEntity\n  8\n0\n100\nAcDbBlockBegin\n  2\n_CLOSEDFILLED\n 70\n0\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  3\n_CLOSEDFILLED\n  1\n\n  0\nSOLID\n  5\n47\n330\n44\n100\nAcDbEntity\n  8\n0\n  6\nBYBLOCK\n 62\n0\n100\nAcDbTrace\n 10\n-1.0\n 20\n0.16439898372402537\n 30\n0.0\n 11\n0.0\n 21\n0.0\n 31\n0.0\n 12\n-1.0\n 22\n-0.16439898372402537\n 32\n0.0\n 13\n-1.0\n 23\n-0.16439898372402537\n 33\n0.0\n  0\nENDBLK\n  5\n46\n330\n44\n100\nAcDbEntity\n  8\n0\n100\nAcDbBlockEnd\n{{BLOCKS}}\n  0\nENDSEC\n  0\nSECTION\n  2\nENTITIES\n{{ENTITIES}}\n  0\nENDSEC\n  0\nSECTION\n  2\nOBJECTS\n  0\nDICTIONARY\n  5\nA\n330\n0\n100\nAcDbDictionary\n281\n1\n  3\nACAD_COLOR\n350\nB\n  3\nACAD_GROUP\n350\nC\n  3\nACAD_LAYOUT\n350\nD\n  3\nACAD_MATERIAL\n350\nE\n  3\nACAD_MLEADERSTYLE\n350\nF\n  3\nACAD_MLINESTYLE\n350\n10\n  3\nACAD_PLOTSETTINGS\n350\n11\n  3\nACAD_PLOTSTYLENAME\n350\n12\n  3\nACAD_SCALELIST\n350\n14\n  3\nACAD_TABLESTYLE\n350\n15\n  3\nACAD_VISUALSTYLE\n350\n16\n  3\nEZDXF_META\n350\n2D\n  3\nACAD_IMAGE_VARS\n350\n39\n  3\nACAD_IMAGE_DICT\n350\n3A\n  0\nDICTIONARY\n  5\nB\n330\nA\n100\nAcDbDictionary\n281\n1\n  0\nDICTIONARY\n  5\nC\n330\nA\n100\nAcDbDictionary\n281\n1\n  0\nDICTIONARY\n  5\nD\n330\nA\n100\nAcDbDictionary\n281\n1\n  3\nModel\n350\n1A\n  3\nLayout1\n350\n1E\n  0\nDICTIONARY\n  5\nE\n330\nA\n100\nAcDbDictionary\n281\n1\n  3\nByBlock\n350\n1F\n  3\nByLayer\n350\n20\n  3\nGlobal\n350\n21\n  0\nDICTIONARY\n  5\nF\n330\nA\n100\nAcDbDictionary\n281\n1\n  3\nStandard\n350\n2C\n  0\nDICTIONARY\n  5\n10\n330\nA\n100\nAcDbDictionary\n281\n1\n  3\nStandard\n350\n22\n  0\nDICTIONARY\n  5\n11\n330\nA\n100\nAcDbDictionary\n281\n1\n  0\nACDBDICTIONARYWDFLT\n  5\n12\n330\nA\n100\nAcDbDictionary\n281\n1\n  3\nNormal\n350\n13\n100\nAcDbDictionaryWithDefault\n340\n13\n  0\nACDBPLACEHOLDER\n  5\n13\n330\n12\n  0\nDICTIONARY\n  5\n14\n330\nA\n100\nAcDbDictionary\n281\n1\n  0\nDICTIONARY\n  5\n15\n330\nA\n100\nAcDbDictionary\n281\n1\n  0\nDICTIONARY\n  5\n16\n330\nA\n100\nAcDbDictionary\n281\n1\n  0\nLAYOUT\n  5\n1A\n330\nD\n100\nAcDbPlotSettings\n  1\n\n  4\nA3\n  6\n\n 40\n7.5\n 41\n20.0\n 42\n7.5\n 43\n20.0\n 44\n420.0\n 45\n297.0\n 46\n0.0\n 47\n0.0\n 48\n0.0\n 49\n0.0\n140\n0.0\n141\n0.0\n142\n1.0\n143\n1.0\n 70\n1024\n 72\n1\n 73\n0\n 74\n5\n  7\n\n 75\n16\n 76\n0\n 77\n2\n 78\n300\n147\n1.0\n148\n0.0\n149\n0.0\n100\nAcDbLayout\n  1\nModel\n 70\n1\n 71\n0\n 10\n0.0\n 20\n0.0\n 11\n420.0\n 21\n297.0\n 12\n0.0\n 22\n0.0\n 32\n0.0\n 14\n1e+20\n 24\n1e+20\n 34\n1e+20\n 15\n-1e+20\n 25\n-1e+20\n 35\n-1e+20\n146\n0.0\n 13\n0.0\n 23\n0.0\n 33\n0.0\n 16\n1.0\n 26\n0.0\n 36\n0.0\n 17\n0.0\n 27\n1.0\n 37\n0.0\n 76\n1\n330\n17\n  0\nLAYOUT\n  5\n1E\n330\nD\n100\nAcDbPlotSettings\n  1\n\n  4\nA3\n  6\n\n 40\n7.5\n 41\n20.0\n 42\n7.5\n 43\n20.0\n 44\n420.0\n 45\n297.0\n 46\n0.0\n 47\n0.0\n 48\n0.0\n 49\n0.0\n140\n0.0\n141\n0.0\n142\n1.0\n143\n1.0\n 70\n0\n 72\n1\n 73\n0\n 74\n5\n  7\n\n 75\n16\n 76\n0\n 77\n2\n 78\n300\n147\n1.0\n148\n0.0\n149\n0.0\n100\nAcDbLayout\n  1\nLayout1\n 70\n1\n 71\n1\n 10\n0.0\n 20\n0.0\n 11\n420.0\n 21\n297.0\n 12\n0.0\n 22\n0.0\n 32\n0.0\n 14\n1e+20\n 24\n1e+20\n 34\n1e+20\n 15\n-1e+20\n 25\n-1e+20\n 35\n-1e+20\n146\n0.0\n 13\n0.0\n 23\n0.0\n 33\n0.0\n 16\n1.0\n 26\n0.0\n 36\n0.0\n 17\n0.0\n 27\n1.0\n 37\n0.0\n 76\n1\n330\n1B\n  0\nMATERIAL\n  5\n1F\n102\n{ACAD_REACTORS\n330\nE\n102\n}\n330\nE\n100\nAcDbMaterial\n  1\nByBlock\n  2\n\n 70\n0\n 40\n1.0\n 71\n1\n 41\n1.0\n 91\n-1023410177\n 42\n1.0\n 72\n1\n  3\n\n 73\n1\n 74\n1\n 75\n1\n 44\n0.5\n 73\n0\n 45\n1.0\n 46\n1.0\n 77\n1\n  4\n\n 78\n1\n 79\n1\n170\n1\n 48\n1.0\n171\n1\n  6\n\n172\n1\n173\n1\n174\n1\n140\n1.0\n141\n1.0\n175\n1\n  7\n\n176\n1\n177\n1\n178\n1\n143\n1.0\n179\n1\n  8\n\n270\n1\n271\n1\n272\n1\n145\n1.0\n146\n1.0\n273\n1\n  9\n\n274\n1\n275\n1\n276\n1\n 42\n1.0\n 72\n1\n  3\n\n 73\n1\n 74\n1\n 75\n1\n 94\n63\n  0\nMATERIAL\n  5\n20\n102\n{ACAD_REACTORS\n330\nE\n102\n}\n330\nE\n100\nAcDbMaterial\n  1\nByLayer\n  2\n\n 70\n0\n 40\n1.0\n 71\n1\n 41\n1.0\n 91\n-1023410177\n 42\n1.0\n 72\n1\n  3\n\n 73\n1\n 74\n1\n 75\n1\n 44\n0.5\n 73\n0\n 45\n1.0\n 46\n1.0\n 77\n1\n  4\n\n 78\n1\n 79\n1\n170\n1\n 48\n1.0\n171\n1\n  6\n\n172\n1\n173\n1\n174\n1\n140\n1.0\n141\n1.0\n175\n1\n  7\n\n176\n1\n177\n1\n178\n1\n143\n1.0\n179\n1\n  8\n\n270\n1\n271\n1\n272\n1\n145\n1.0\n146\n1.0\n273\n1\n  9\n\n274\n1\n275\n1\n276\n1\n 42\n1.0\n 72\n1\n  3\n\n 73\n1\n 74\n1\n 75\n1\n 94\n63\n  0\nMATERIAL\n  5\n21\n102\n{ACAD_REACTORS\n330\nE\n102\n}\n330\nE\n100\nAcDbMaterial\n  1\nGlobal\n  2\n\n 70\n0\n 40\n1.0\n 71\n1\n 41\n1.0\n 91\n-1023410177\n 42\n1.0\n 72\n1\n  3\n\n 73\n1\n 74\n1\n 75\n1\n 44\n0.5\n 73\n0\n 45\n1.0\n 46\n1.0\n 77\n1\n  4\n\n 78\n1\n 79\n1\n170\n1\n 48\n1.0\n171\n1\n  6\n\n172\n1\n173\n1\n174\n1\n140\n1.0\n141\n1.0\n175\n1\n  7\n\n176\n1\n177\n1\n178\n1\n143\n1.0\n179\n1\n  8\n\n270\n1\n271\n1\n272\n1\n145\n1.0\n146\n1.0\n273\n1\n  9\n\n274\n1\n275\n1\n276\n1\n 42\n1.0\n 72\n1\n  3\n\n 73\n1\n 74\n1\n 75\n1\n 94\n63\n  0\nMLINESTYLE\n  5\n22\n102\n{ACAD_REACTORS\n330\n10\n102\n}\n330\n10\n100\nAcDbMlineStyle\n  2\nStandard\n 70\n0\n  3\n\n 62\n256\n 51\n90.0\n 52\n90.0\n 71\n2\n 49\n0.5\n 62\n256\n  6\nBYLAYER\n 49\n-0.5\n 62\n256\n  6\nBYLAYER\n  0\nMLEADERSTYLE\n  5\n2C\n102\n{ACAD_REACTORS\n330\nF\n102\n}\n330\nF\n100\nAcDbMLeaderStyle\n179\n2\n170\n2\n171\n1\n172\n0\n 90\n2\n 40\n0.0\n 41\n0.0\n173\n1\n 91\n-1056964608\n 92\n-2\n290\n1\n 42\n2.0\n291\n1\n 43\n8.0\n  3\nStandard\n 44\n4.0\n300\n\n342\n29\n174\n1\n175\n1\n176\n0\n178\n1\n 93\n-1056964608\n 45\n4.0\n292\n0\n297\n0\n 46\n4.0\n 94\n-1056964608\n 47\n1.0\n 49\n1.0\n140\n1.0\n294\n1\n141\n0.0\n177\n0\n142\n1.0\n295\n0\n296\n0\n143\n3.75\n271\n0\n272\n9\n273\n9\n  0\nDICTIONARY\n  5\n2D\n330\nA\n100\nAcDbDictionary\n280\n1\n281\n1\n  3\nCREATED_BY_EZDXF\n350\n2E\n  3\nWRITTEN_BY_EZDXF\n350\n5B\n  0\nDICTIONARYVAR\n  5\n2E\n330\n2D\n100\nDictionaryVariables\n280\n0\n  1\n1.4.5 @ 2026-11-21T17:14:28.255102+00:00\n  0\nRASTERVARIABLES\n  5\n39\n102\n{ACAD_REACTORS\n330\nA\n102\n}\n330\nA\n100\nAcDbRasterVariables\n 90\n0\n 70\n0\n 71\n1\n 72\n3\n  0\nDICTIONARY\n  5\n3A\n330\nA\n100\nAcDbDictionary\n281\n1\n{{IMAGEDICT}}\n  0\nDICTIONARYVAR\n  5\n5B\n330\n2D\n100\nDictionaryVariables\n280\n0\n  1\n1.4.5 @ 2026-11-21T17:14:28.261381+00:00\n{{OBJECTS}}\n  0\nENDSEC\n  0\nEOF\n";
+</script>
+<script>
+'use strict';
+/* ================= i18n ================= */
+const STR = {
+  it: {
+    open: 'Apri', fit: 'Inquadra', panel: 'Pannello', settings: 'Impostazioni',
+    eText: 'Apri un pacchetto .materscan esportato dall\'iPhone per vedere la nuvola, impostare le sezioni ed esportare PTS, ortofoto e DXF.',
+    eDrop: 'Trascina qui un file .materscan (o un vecchio .pts)', eOpen: 'Scegli file…',
+    eFoot: 'Tutto resta sul computer: nessun dato viene caricato in rete. L\'ottimizzazione della scansione si fa solo sull\'iPhone.',
+    persp: 'Prospettiva', top: 'Pianta', '+y': 'Fronte', '-y': 'Retro', '+x': 'Sinistra', '-x': 'Destra', bottom: 'Bottom',
+    tInfo: 'Info', tBox: 'Section box', tExport: 'Export',
+    loading: 'Apertura…', reading: 'Lettura punti', points: 'Punti', shown: 'mostrati',
+    scan: 'Rilievo', project: 'Progetto', version: 'Versione', created: 'Creata', exported: 'Pacchetto del', device: 'Dispositivo', app: 'App',
+    voxel: 'Passo voxel', scaleF: 'Fattore di scala', residual: 'Errore residuo', rms: 'RMS registrazione', targets: 'Target', size: 'Ingombro',
+    geo: 'Georeferenza', crs: 'Sistema', acc: 'Accuratezza GPS', bearing: 'Azimut asse Y', openMap: 'Apri sulla mappa',
+    geoWarn: 'La posizione è quella del GPS del telefono (pochi metri): serve a inquadrare il rilievo, non a misurarlo.',
+    legacy: 'File .pts importato: mancano scala, target e georeferenza. Per avere tutti i dati esporta il pacchetto .materscan dall\'app.',
+    locked: 'Questo .materscan è protetto: si apre solo con MaterScan su iPhone o iPad. Per MaterScan Desk esporta il pacchetto da MaterScan Pro (Condividi per il computer).',
+    view: 'Visualizzazione', ptSize: 'Dimensione punti', showTargets: 'Mostra target', showBox: 'Mostra box',
+    boxOn: 'Section box attivo', rotation: 'Rotazione', faces: 'Facce (metri, nel sistema del box)',
+    resetAll: 'Reset totale', fitKeep: 'Adatta (mantieni rotazione)', undo: 'Annulla', sliceZ: 'Pianta a +1,20 m', sliceY: 'Sezione su Y', sliceX: 'Sezione su X',
+    boxFoot: 'Ruota il box per allinearlo alle pareti: ortofoto, prospetti e sezioni seguono gli assi del box.',
+    phoneSections: 'Sezioni salvate sul telefono', apply: 'Applica',
+    sheets: 'Elaborati da esportare', section: 'Sezione (box corrente)', secName: 'Nome sezione', secLook: 'Guardando verso',
+    scale: 'Scala', mmpx: 'Risoluzione (mm/pixel)', splat: 'Riempimento punti (pixel)', bg: 'Sfondo ortofoto', white: 'Bianco', transparent: 'Trasparente',
+    dxf: 'DXF', dims: 'Quote d\'ingombro', tgts: 'Target', tgtsAll: 'Tutti i target nei prospetti', georef: 'Georeferenza in pianta', utm: 'Pianta in coordinate RDN2008/UTM', merged: 'Genera anche il file unito',
+    titleBlock: 'Cartiglio', studio: 'Studio', tecnico: 'Tecnico', note: 'Note',
+    cloud: 'Nuvola', pts: 'Esporta .pts (CloudCompare)', ptsBox: 'Solo punti nel box', e57: 'E57', soon: 'In arrivo',
+    dest: 'Destinazione', folder: 'Cartella di progetto', chooseFolder: 'Scegli cartella…', zip: 'ZIP da scaricare', noFS: 'Questo browser non scrive nelle cartelle: verrà scaricato uno ZIP con la stessa struttura. Con Chrome o Edge puoi scrivere direttamente nella cartella del progetto.',
+    exportBtn: 'Esporta', exporting: 'Export in corso', done: 'Export completato', sessionSheets: 'Elaborati in questa sessione', none: 'Nessuno',
+    exportFoot: 'I DXF sono in metri ($INSUNITS = 6) e collegano le ortofoto con un percorso relativo (..\\Ortofoto\\). Tieni insieme le cartelle quando sposti il progetto.',
+    language: 'Lingua', system: 'Sistema', appearance: 'Aspetto', light: 'Chiaro', dark: 'Scuro', credits: 'Sviluppata da',
+    hint: 'Trascina: ruota · Destro/Shift: sposta · Rotella: zoom',
+    hintOrtho: 'Trascina: sposta · Rotella: zoom',
+    err: 'Errore', dxf_scale: 'Scala', dxf_date: 'Data', dxf_scalef: 'Fattore scala', dxf_local: 'CAD locale Z-up (m)',
+    rendering: 'Ortofoto', writing: 'Scrittura', noSheets: 'Seleziona almeno un elaborato o il .pts', removed: 'rimosso',
+    plan: 'Pianta', bottomName: 'Intradosso (bottom)', elev: 'Prospetto',
+  },
+  en: {
+    open: 'Open', fit: 'Fit view', panel: 'Panel', settings: 'Settings',
+    eText: 'Open a .materscan package exported from the iPhone to view the point cloud, set sections and export PTS, orthophotos and DXF.',
+    eDrop: 'Drop a .materscan file here (or a legacy .pts)', eOpen: 'Choose file…',
+    eFoot: 'Everything stays on this computer: nothing is uploaded. Scan optimisation happens on the iPhone only.',
+    persp: 'Perspective', top: 'Plan', '+y': 'Front', '-y': 'Back', '+x': 'Left', '-x': 'Right', bottom: 'Bottom',
+    tInfo: 'Info', tBox: 'Section box', tExport: 'Export',
+    loading: 'Opening…', reading: 'Reading points', points: 'Points', shown: 'shown',
+    scan: 'Survey', project: 'Project', version: 'Version', created: 'Created', exported: 'Package of', device: 'Device', app: 'App',
+    voxel: 'Voxel size', scaleF: 'Scale factor', residual: 'Residual error', rms: 'Registration RMS', targets: 'Targets', size: 'Extent',
+    geo: 'Georeference', crs: 'CRS', acc: 'GPS accuracy', bearing: 'Y-axis bearing', openMap: 'Open in map',
+    geoWarn: 'Position comes from the phone GPS (a few metres): it locates the survey, it does not measure it.',
+    legacy: 'Imported .pts: scale, targets and georeference are missing. Export the .materscan package from the app to get all data.',
+    locked: 'This .materscan is protected: it opens only in MaterScan on iPhone or iPad. For MaterScan Desk export the package from MaterScan Pro (Share for the computer).',
+    view: 'Display', ptSize: 'Point size', showTargets: 'Show targets', showBox: 'Show box',
+    boxOn: 'Section box on', rotation: 'Rotation', faces: 'Faces (metres, box frame)',
+    resetAll: 'Reset all', fitKeep: 'Fit (keep rotation)', undo: 'Undo', sliceZ: 'Plan at +1.20 m', sliceY: 'Section on Y', sliceX: 'Section on X',
+    boxFoot: 'Rotate the box to line it up with the walls: orthophotos, elevations and sections follow the box axes.',
+    phoneSections: 'Sections saved on the phone', apply: 'Apply',
+    sheets: 'Drawings to export', section: 'Section (current box)', secName: 'Section name', secLook: 'Looking towards',
+    scale: 'Scale', mmpx: 'Resolution (mm/pixel)', splat: 'Point fill (pixels)', bg: 'Orthophoto background', white: 'White', transparent: 'Transparent',
+    dxf: 'DXF', dims: 'Overall dimensions', tgts: 'Targets', tgtsAll: 'All targets in elevations', georef: 'Georeference in plan', utm: 'Plan in RDN2008/UTM coordinates', merged: 'Also build the merged file',
+    titleBlock: 'Title block', studio: 'Studio', tecnico: 'Surveyor', note: 'Notes',
+    cloud: 'Point cloud', pts: 'Export .pts (CloudCompare)', ptsBox: 'Only points in the box', e57: 'E57', soon: 'Coming soon',
+    dest: 'Destination', folder: 'Project folder', chooseFolder: 'Choose folder…', zip: 'ZIP download', noFS: 'This browser cannot write to folders: a ZIP with the same structure will be downloaded. Chrome or Edge can write straight into the project folder.',
+    exportBtn: 'Export', exporting: 'Exporting', done: 'Export complete', sessionSheets: 'Drawings in this session', none: 'None',
+    exportFoot: 'DXF files are in metres ($INSUNITS = 6) and link the orthophotos with a relative path (..\\Ortofoto\\). Keep the folders together when moving the project.',
+    language: 'Language', system: 'System', appearance: 'Appearance', light: 'Light', dark: 'Dark', credits: 'Developed by',
+    hint: 'Drag: orbit · Right/Shift: pan · Wheel: zoom',
+    hintOrtho: 'Drag: pan · Wheel: zoom',
+    err: 'Error', dxf_scale: 'Scale', dxf_date: 'Date', dxf_scalef: 'Scale factor', dxf_local: 'Local CAD Z-up (m)',
+    rendering: 'Orthophoto', writing: 'Writing', noSheets: 'Select at least one drawing or the .pts', removed: 'removed',
+    plan: 'Plan', bottomName: 'Bottom', elev: 'Elevation',
+  }
+};
+const store = { get(k, d) { try { const v = localStorage.getItem('msdesk.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('msdesk.' + k, JSON.stringify(v)); } catch (e) {} } };
+let LANG = 'it';
+const T = k => (STR[LANG] && STR[LANG][k]) ?? STR.it[k] ?? k;
+function applyLang() { const pref = store.get('lang', 'system'); LANG = pref === 'system' ? ((navigator.language || 'it').startsWith('it') ? 'it' : 'en') : pref; document.documentElement.lang = LANG; }
+function applyTheme() { const pref = store.get('theme', 'system'); const dark = pref === 'dark' || (pref === 'system' && matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.dataset.theme = dark ? 'dark' : 'light'; requestRender(); }
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+
+const $ = id => document.getElementById(id);
+const LOGO = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3EA0FF"/><stop offset="1" stop-color="#0050D0"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="url(#g)"/><g fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" opacity=".95"><path d="M32 13 50 23v18L32 51 14 41V23z"/><path d="M14 23l18 10 18-10M32 33v18" opacity=".7"/></g><g fill="#fff"><circle cx="22" cy="30" r="1.6"/><circle cx="26" cy="37" r="1.6"/><circle cx="41" cy="31" r="1.6"/><circle cx="38" cy="40" r="1.6"/><circle cx="32" cy="22" r="1.6"/></g></svg>');
+
+/* ================= State ================= */
+const S = {
+  scan: null, box: null, boxOn: true, showBox: true, showTargets: true, ptSize: 2,
+  undo: [], view: 'persp', tab: 'info', panelOpen: true, sessionSheets: new Map(), dirHandle: null,
+  exp: null,
+};
+function defaultsExport(scan) {
+  const d = (scan.manifest.exportDefaults) || {}, saved = store.get('exp', {});
+  const scale = d.scale || saved.scale || 50;
+  return {
+    views: { top: true, '+y': false, '-y': false, '+x': false, '-x': false, bottom: false, section: false },
+    secName: 'A', secLook: '+y', scale, mmpx: d.mmPerPixel || scale / 10, splat: 0,
+    bg: d.orthoBackground || 'white', dims: d.dimensions ?? true, dimTextMM: d.dimTextMM || 2.5,
+    targets: true, targetsAll: d.targetsAllInElevations ?? false, targetCrossMM: d.targetCrossMM || 5,
+    georef: true, utm: false, merged: true, pts: false, ptsBox: false,
+    tb: Object.assign({ studio: '', tecnico: '', note: '' }, saved.tb || {}, d.titleBlock || {}),
+    colors: d.layerColors || {},
+  };
+}
+
+/* ================= WebGL viewer ================= */
+const canvas = $('gl');
+const gl = canvas.getContext('webgl2', { antialias: true, preserveDrawingBuffer: false });
+let needRender = true; function requestRender() { needRender = true; }
+const M4 = {
+  mul(a, b) { const o = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; },
+  persp(fy, asp, n, f) { const t = 1 / Math.tan(fy / 2), o = new Float32Array(16); o[0] = t / asp; o[5] = t; o[10] = (f + n) / (n - f); o[11] = -1; o[14] = 2 * f * n / (n - f); return o; },
+  ortho(l, r, b, t, n, f) { const o = new Float32Array(16); o[0] = 2 / (r - l); o[5] = 2 / (t - b); o[10] = -2 / (f - n); o[12] = -(r + l) / (r - l); o[13] = -(t + b) / (t - b); o[14] = -(f + n) / (f - n); o[15] = 1; return o; },
+  look(e, c, u) { let z = [e[0] - c[0], e[1] - c[1], e[2] - c[2]]; let l = Math.hypot(...z); z = z.map(v => v / l);
+    let x = [u[1] * z[2] - u[2] * z[1], u[2] * z[0] - u[0] * z[2], u[0] * z[1] - u[1] * z[0]]; l = Math.hypot(...x) || 1; x = x.map(v => v / l);
+    const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+    return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -(x[0] * e[0] + x[1] * e[1] + x[2] * e[2]), -(y[0] * e[0] + y[1] * e[1] + y[2] * e[2]), -(z[0] * e[0] + z[1] * e[1] + z[2] * e[2]), 1]); }
+};
+function shader(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+function program(vs, fs) { const p = gl.createProgram(); gl.attachShader(p, shader(gl.VERTEX_SHADER, vs)); gl.attachShader(p, shader(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; }
+let P_PTS, P_LINE, vaoPts, vboPts, nPts = 0, vboLine, vaoLine;
+const ORIGIN = [0, 0, 0]; // render offset for float precision
+if (gl) {
+  P_PTS = program(`#version 300 es
+  layout(location=0) in vec3 a_pos; layout(location=1) in vec3 a_col;
+  uniform mat4 u_mvp; uniform vec3 u_c; uniform vec2 u_cs; uniform vec3 u_h; uniform bool u_clip; uniform float u_size;
+  out vec3 v_col;
+  void main(){
+    vec3 d=a_pos-u_c; float bx=u_cs.x*d.x+u_cs.y*d.y; float by=-u_cs.y*d.x+u_cs.x*d.y;
+    if(u_clip && (abs(bx)>u_h.x||abs(by)>u_h.y||abs(d.z)>u_h.z)){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;return;}
+    gl_Position=u_mvp*vec4(a_pos,1.); gl_PointSize=u_size; v_col=a_col; }`,
+  `#version 300 es
+  precision mediump float; in vec3 v_col; out vec4 o; void main(){ o=vec4(v_col,1.); }`);
+  P_LINE = program(`#version 300 es
+  layout(location=0) in vec3 a_pos; uniform mat4 u_mvp; uniform float u_ps;
+  void main(){ gl_Position=u_mvp*vec4(a_pos,1.); gl_PointSize=u_ps; }`,
+  `#version 300 es
+  precision mediump float; uniform vec4 u_col; out vec4 o; void main(){ o=u_col; }`);
+  vaoPts = gl.createVertexArray(); vboPts = gl.createBuffer();
+  vaoLine = gl.createVertexArray(); vboLine = gl.createBuffer();
+  gl.bindVertexArray(vaoLine); gl.bindBuffer(gl.ARRAY_BUFFER, vboLine); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0); gl.bindVertexArray(null);
+}
+const MAX_SHOW = 7e6;
+function uploadCloud(scan) {
+  let buf = scan.buffer, n = scan.count;
+  if (n > MAX_SHOW) { const step = n / MAX_SHOW, m = Math.floor(MAX_SHOW), out = new Uint8Array(m * 16), src = scan.u8;
+    for (let i = 0; i < m; i++) { const j = Math.floor(i * step) * 16; out.set(src.subarray(j, j + 16), i * 16); } buf = out.buffer; n = m; }
+  nPts = n;
+  gl.bindVertexArray(vaoPts); gl.bindBuffer(gl.ARRAY_BUFFER, vboPts); gl.bufferData(gl.ARRAY_BUFFER, buf, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 16, 0);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.UNSIGNED_BYTE, true, 16, 12);
+  gl.bindVertexArray(null);
+}
+const CAM = { target: [0, 0, 0], dist: 10, yaw: -2.2, pitch: 0.55, oscale: 5, fov: 50 * Math.PI / 180 };
+let MVP = null, VIEWM = null;
+function viewDirs() {
+  if (S.view === 'persp') return null;
+  const V = MS.VIEWS[S.view], r = (S.box ? S.box.rot : 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+  const rot = v => [c * v[0] - s * v[1], s * v[0] + c * v[1], v[2]];
+  return { d: rot(V.d), up: rot(V.up) };
+}
+function panelPx() { return (S.panelOpen && S.scan && innerWidth > 860) ? 400 : 0; }
+function sceneRadius() { if (!S.scan) return 5; const a = S.scan.bboxMin, b = S.scan.bboxMax; return Math.max(0.5, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 2); }
+function computeMVP() {
+  const w = canvas.width, h = canvas.height, asp = w / h, R = sceneRadius();
+  let proj, view; const vd = viewDirs();
+  if (!vd) { const cp = Math.cos(CAM.pitch);
+    const e = [CAM.target[0] + CAM.dist * cp * Math.cos(CAM.yaw), CAM.target[1] + CAM.dist * cp * Math.sin(CAM.yaw), CAM.target[2] + CAM.dist * Math.sin(CAM.pitch)];
+    view = M4.look(e, CAM.target, [0, 0, 1]); proj = M4.persp(CAM.fov, asp, Math.max(0.01, CAM.dist / 1000), CAM.dist + R * 6); }
+  else { const D = R * 4, e = CAM.target.map((v, i) => v - vd.d[i] * D);
+    view = M4.look(e, CAM.target, vd.up); const hh = CAM.oscale, ww = hh * asp; proj = M4.ortho(-ww, ww, -hh, hh, 0.01, D + R * 4); }
+  const pp = panelPx(); if (pp) { const t = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -pp / canvas.clientWidth, 0, 0, 1]); proj = M4.mul(t, proj); }
+  VIEWM = view; MVP = M4.mul(proj, view); return MVP;
+}
+function project(p) { const m = MVP, x = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], y = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], wv = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15];
+  if (wv <= 0) return null; return [(x / wv * 0.5 + 0.5) * canvas.clientWidth, (1 - (y / wv * 0.5 + 0.5)) * canvas.clientHeight]; }
+function draw() {
+  if (!gl) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.floor(canvas.clientWidth * dpr), H = Math.floor(canvas.clientHeight * dpr);
+  if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+  gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
+  if (!S.scan) return;
+  const mvp = computeMVP();
+  const F = MS.boxFrame(S.box);
+  gl.useProgram(P_PTS);
+  gl.uniformMatrix4fv(gl.getUniformLocation(P_PTS, 'u_mvp'), false, mvp);
+  gl.uniform3fv(gl.getUniformLocation(P_PTS, 'u_c'), F.C); gl.uniform2f(gl.getUniformLocation(P_PTS, 'u_cs'), F.c, F.s);
+  gl.uniform3fv(gl.getUniformLocation(P_PTS, 'u_h'), F.h); gl.uniform1i(gl.getUniformLocation(P_PTS, 'u_clip'), S.boxOn ? 1 : 0);
+  gl.uniform1f(gl.getUniformLocation(P_PTS, 'u_size'), S.ptSize * dpr);
+  gl.bindVertexArray(vaoPts); gl.drawArrays(gl.POINTS, 0, nPts); gl.bindVertexArray(null);
+  // overlays
+  const dark = document.documentElement.dataset.theme === 'dark';
+  gl.useProgram(P_LINE); gl.uniformMatrix4fv(gl.getUniformLocation(P_LINE, 'u_mvp'), false, mvp);
+  gl.bindVertexArray(vaoLine); gl.bindBuffer(gl.ARRAY_BUFFER, vboLine);
+  if (S.showBox) {
+    const c = []; for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) c.push(F.toWorld(x * F.h[0], y * F.h[1], z * F.h[2]));
+    const E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+    const arr = new Float32Array(E.flatMap(([a, b]) => [...c[a], ...c[b]]));
+    gl.bufferData(gl.ARRAY_BUFFER, arr, gl.DYNAMIC_DRAW);
+    gl.uniform4f(gl.getUniformLocation(P_LINE, 'u_col'), 0.04, 0.52, 1, S.boxOn ? 0.95 : 0.4);
+    gl.disable(gl.DEPTH_TEST); gl.drawArrays(gl.LINES, 0, 24); gl.enable(gl.DEPTH_TEST);
+  }
+  const tg = (S.scan.manifest.targets || []);
+  if (S.showTargets && tg.length) {
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(tg.flatMap(t => [t.x, t.y, t.z])), gl.DYNAMIC_DRAW);
+    gl.uniform4f(gl.getUniformLocation(P_LINE, 'u_col'), 1, 0.58, 0, 1); gl.uniform1f(gl.getUniformLocation(P_LINE, 'u_ps'), 9 * dpr);
+    gl.disable(gl.DEPTH_TEST); gl.drawArrays(gl.POINTS, 0, tg.length); gl.enable(gl.DEPTH_TEST);
+  }
+  gl.bindVertexArray(null);
+  // labels
+  const L = $('labels'); let html = '';
+  if (S.showTargets) for (const t of tg) { const p = project([t.x, t.y, t.z]); if (p && p[0] > -50 && p[1] > -20 && p[0] < innerWidth + 50 && p[1] < innerHeight + 20) html += `<div class="tlabel" style="left:${p[0]}px;top:${p[1]}px">${esc(t.id || ('T' + t.number))}</div>`; }
+  L.innerHTML = html;
+}
+(function loop() { if (needRender) { needRender = false; try { draw(); } catch (e) { console.error(e); } } requestAnimationFrame(loop); })();
+addEventListener('resize', requestRender);
+
+// interaction
+let drag = null; const pointers = new Map();
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]);
+  drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.button === 1 || e.shiftKey || S.view !== 'persp', pinch: null }; });
+canvas.addEventListener('pointerup', e => { pointers.delete(e.pointerId); if (!pointers.size) drag = null; });
+canvas.addEventListener('pointercancel', e => { pointers.delete(e.pointerId); drag = null; });
+function panBy(dx, dy) {
+  const hpx = canvas.clientHeight; const k = S.view === 'persp' ? 2 * CAM.dist * Math.tan(CAM.fov / 2) / hpx : 2 * CAM.oscale / hpx;
+  const v = VIEWM; if (!v) return; const right = [v[0], v[4], v[8]], up = [v[1], v[5], v[9]];
+  for (let i = 0; i < 3; i++) CAM.target[i] += (-dx * right[i] + dy * up[i]) * k; requestRender(); }
+function zoomBy(f) { if (S.view === 'persp') CAM.dist = Math.max(0.05, CAM.dist * f); else CAM.oscale = Math.max(0.02, CAM.oscale * f); requestRender(); }
+canvas.addEventListener('pointermove', e => {
+  if (!drag) return; const prev = pointers.get(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pointers.size === 2) { const [a, b] = [...pointers.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (drag.pinch) zoomBy(drag.pinch / d); drag.pinch = d; return; }
+  const dx = e.clientX - prev[0], dy = e.clientY - prev[1];
+  if (drag.pan) panBy(dx, dy); else { CAM.yaw -= dx * 0.008; CAM.pitch = Math.max(-1.55, Math.min(1.55, CAM.pitch + dy * 0.008)); requestRender(); }
+});
+canvas.addEventListener('wheel', e => { e.preventDefault(); zoomBy(Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))); }, { passive: false });
+canvas.addEventListener('dblclick', () => fitView());
+function fitView() {
+  if (!S.scan) return; const F = MS.boxFrame(S.box);
+  CAM.target = S.boxOn ? F.C.slice() : S.scan.bboxMin.map((v, i) => (v + S.scan.bboxMax[i]) / 2);
+  const R = S.boxOn ? Math.hypot(...F.h) : sceneRadius();
+  CAM.dist = R / Math.sin(CAM.fov / 2) * 1.05;
+  if (S.view !== 'persp') { const V = MS.VIEWS[S.view]; const hr = Math.abs(V.r[0]) * F.h[0] + Math.abs(V.r[1]) * F.h[1] + Math.abs(V.r[2]) * F.h[2], hu = Math.abs(V.up[0]) * F.h[0] + Math.abs(V.up[1]) * F.h[1] + Math.abs(V.up[2]) * F.h[2];
+    const asp = (canvas.clientWidth - panelPx()) / canvas.clientHeight; CAM.oscale = Math.max(hu, hr / asp) * 1.12; }
+  requestRender();
+}
+
+/* ================= UI helpers ================= */
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function toast(msg, err) { const t = $('toast'); t.textContent = msg; t.className = 'glass show' + (err ? ' err' : ''); clearTimeout(t._t); t._t = setTimeout(() => t.className = 'glass', err ? 6000 : 2600); }
+function hud(msg, frac, det) { const h = $('hud'); if (msg == null) { h.className = 'glass'; return; } h.className = 'glass show'; $('hudMsg').textContent = msg; $('hudBar').style.width = Math.round((frac || 0) * 100) + '%'; $('hudDet').textContent = det || ''; }
+const tick = () => new Promise(r => setTimeout(r, 0));
+const fmtN = n => n.toLocaleString(LANG === 'it' ? 'it-IT' : 'en-US');
+const fmtM = (v, d = 3) => v == null ? '–' : (+v).toFixed(d).replace('.', LANG === 'it' ? ',' : '.') + ' m';
+const ICON = {
+  reset: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg>',
+};
+
+/* ================= Top level UI ================= */
+function renderChrome() {
+  $('logoTop').src = $('logoBig').src = LOGO;
+  for (const b of document.querySelectorAll('[data-tip]')) b.title = T(b.dataset.tip);
+  $('eText').textContent = T('eText'); $('eDrop').textContent = T('eDrop'); $('eOpen').textContent = T('eOpen'); $('eFoot').textContent = T('eFoot');
+  $('hint').textContent = S.view === 'persp' ? T('hint') : T('hintOrtho');
+  const vs = ['persp', 'top', '+y', '-y', '+x', '-x', 'bottom'];
+  $('views').innerHTML = vs.map(v => `<button data-v="${v}" class="${S.view === v ? 'sel' : ''}">${T(v)}</button>`).join('');
+  $('tabs').innerHTML = ['info', 'box', 'export'].map(t => `<button data-t="${t}" class="${S.tab === t ? 'sel' : ''}">${T('t' + t[0].toUpperCase() + t.slice(1))}</button>`).join('');
+  $('bPanel').classList.toggle('on', S.panelOpen);
+  $('panel').classList.toggle('hidden', !S.panelOpen || !S.scan);
+  if (S.scan) { const m = S.scan.manifest; $('tTitle').textContent = m.scan || 'MaterScan'; $('tSub').textContent = (m.project || '') + ' · ' + fmtN(S.scan.count) + ' ' + T('points').toLowerCase(); }
+  renderPanel();
+}
+$('views').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; setView(b.dataset.v); });
+function setView(v) { S.view = v; renderChrome(); fitView(); }
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.tab = b.dataset.t; renderChrome(); $('pbody').scrollTop = 0; });
+$('bPanel').onclick = () => { S.panelOpen = !S.panelOpen; renderChrome(); requestRender(); };
+$('bFit').onclick = () => fitView();
+$('bOpen').onclick = $('eOpen').onclick = () => $('file').click();
+$('file').onchange = e => { const f = e.target.files[0]; if (f) openFile(f); e.target.value = ''; };
+$('bSettings').onclick = () => { const p = $('pop'); p.classList.toggle('show'); renderPop(); };
+document.addEventListener('pointerdown', e => { const p = $('pop'); if (p.classList.contains('show') && !p.contains(e.target) && !$('bSettings').contains(e.target)) p.classList.remove('show'); });
+function renderPop() {
+  const l = store.get('lang', 'system'), th = store.get('theme', 'system');
+  $('pop').innerHTML = `<h3 style="margin-top:4px">${T('language')}</h3><div class="seg" id="pLang">${['system', 'it', 'en'].map(x => `<button data-x="${x}" class="${l === x ? 'sel' : ''}">${x === 'system' ? T('system') : x === 'it' ? 'Italiano' : 'English'}</button>`).join('')}</div>
+  <h3>${T('appearance')}</h3><div class="seg" id="pTheme">${['system', 'light', 'dark'].map(x => `<button data-x="${x}" class="${th === x ? 'sel' : ''}">${T(x)}</button>`).join('')}</div>
+  <div class="foot" style="margin-top:14px">MaterScan Desk 1.0 · <a class="link" href="https://materscan.com" target="_blank" rel="noopener">materscan.com</a> – <a class="link" href="mailto:info@materscan.com">info@materscan.com</a></div>`;
+  $('pLang').onclick = e => { const b = e.target.closest('button'); if (!b) return; store.set('lang', b.dataset.x); applyLang(); renderChrome(); renderPop(); };
+  $('pTheme').onclick = e => { const b = e.target.closest('button'); if (!b) return; store.set('theme', b.dataset.x); applyTheme(); renderPop(); };
+}
+
+/* ================= Open file ================= */
+const app = $('app');
+addEventListener('dragover', e => { e.preventDefault(); app.classList.add('dragging'); });
+addEventListener('dragleave', e => { if (e.target === document.documentElement || !e.relatedTarget) app.classList.remove('dragging'); });
+addEventListener('drop', e => { e.preventDefault(); app.classList.remove('dragging'); const f = e.dataTransfer.files[0]; if (f) openFile(f); });
+async function openFile(f) {
+  try {
+    hud(T('loading'), 0.02, f.name); await tick();
+    const isPts = /\.(pts|txt|xyz)$/i.test(f.name);
+    // protected package of the free app (AES-GCM): not readable here
+    const head = new Uint8Array(await f.slice(0, 8).arrayBuffer());
+    if (String.fromCharCode(...head) === 'MSCRYPT1') { hud(null); toast(T('locked'), true); return; }
+    const scan = isPts ? await MS.loadPTS(f, p => hud(T('reading'), p, f.name)) : await MS.loadMaterscan(f, p => hud(T('reading'), p, f.name));
+    S.scan = scan; S.undo = []; S.sessionSheets = new Map();
+    S.box = MS.fitBox(scan, 0); S.boxOn = true; S.view = 'persp'; S.tab = 'info';
+    S.exp = defaultsExport(scan);
+    uploadCloud(scan);
+    $('empty').style.display = 'none'; $('views').style.display = 'flex';
+    const R = sceneRadius(); CAM.yaw = -2.2; CAM.pitch = 0.55;
+    hud(null); renderChrome(); fitView();
+    if (scan.manifest.legacyPTS) toast(T('legacy'));
+  } catch (e) { console.error(e); hud(null); toast(T('err') + ': ' + e.message, true); }
+}
+
+/* ================= Panel ================= */
+function renderPanel() {
+  if (!S.scan) return; const b = $('pbody');
+  if (S.tab === 'info') b.innerHTML = panelInfo(); else if (S.tab === 'box') b.innerHTML = panelBox(); else b.innerHTML = panelExport();
+  bindPanel();
+}
+function row(k, v, sub) { return `<div class="row"><div class="k">${k}${sub ? `<span class="sub">${sub}</span>` : ''}</div><div class="v">${v}</div></div>`; }
+function panelInfo() {
+  const s = S.scan, m = s.manifest, p = m.processing || {}, g = m.geo; const sz = s.bboxMax.map((v, i) => v - s.bboxMin[i]);
+  const dt = v => v ? new Date(v).toLocaleString(LANG === 'it' ? 'it-IT' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }) : '–';
+  let h = '';
+  if (s.thumbnail) { const url = URL.createObjectURL(new Blob([s.thumbnail], { type: 'image/jpeg' })); h += `<img src="${url}" style="width:100%;border-radius:16px;margin-top:6px;display:block">`; }
+  h += `<h3>${T('scan')}</h3><div class="group">${row(T('project'), esc(m.project))}${row(T('scan'), esc(m.scan))}${row(T('version'), esc(m.versionLabel || '–'))}${row(T('created'), dt(m.createdAt))}${row(T('exported'), dt(m.exportedAt))}${row(T('device'), esc(m.device ? m.device.model + ' · ' + m.device.os : '–'))}${row(T('app'), esc(m.app ? m.app.version + ' (' + m.app.build + ')' : '–'))}</div>`;
+  h += `<h3>${T('points')}</h3><div class="group">${row(T('points'), fmtN(s.count), nPts < s.count ? fmtN(nPts) + ' ' + T('shown') : '')}${row(T('voxel'), m.points && m.points.voxel_m ? (m.points.voxel_m * 1000).toFixed(0) + ' mm' : '–')}${row(T('size'), sz.map(v => v.toFixed(2)).join(' × ') + ' m')}</div>`;
+  h += `<h3>${T('scaleF')}</h3><div class="group">${row(T('scaleF'), p.scaleFactor != null ? p.scaleFactor.toFixed(5) : '–', p.scaleTargets ? p.scaleTargets.join(' – ') + (p.realDistance_m ? ' · ' + fmtM(p.realDistance_m) : '') : '')}${row(T('residual'), p.scaleResidual_m != null ? (p.scaleResidual_m * 1000).toFixed(1) + ' mm' : '–')}${row(T('rms'), p.registrationRMS_m != null ? (p.registrationRMS_m * 1000).toFixed(1) + ' mm' : '–')}</div>`;
+  const tg = m.targets || [];
+  h += `<h3>${T('targets')} (${tg.length})</h3><div class="group"><div class="row" style="flex-wrap:wrap;gap:0">${tg.length ? tg.map((t, i) => `<span class="chip t" data-tg="${i}">${esc(t.id || 'T' + t.number)}</span>`).join('') : `<span class="v" style="text-align:left">${T('none')}</span>`}</div></div>`;
+  if (g) h += `<h3>${T('geo')}</h3><div class="group">${row('Lat / Lon', g.lat.toFixed(6) + ', ' + g.lon.toFixed(6))}${row(T('acc'), '± ' + (g.horizontalAccuracy_m ?? '–') + ' m')}${row(T('crs'), esc(g.crs || 'EPSG:6707'))}${g.origin ? row('E / N', g.origin.E.toFixed(2) + ' / ' + g.origin.N.toFixed(2)) : ''}${row(T('bearing'), (g.bearingLocalY_deg ?? '–') + '°')}<div class="row"><a class="link" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${g.lat}&mlon=${g.lon}#map=19/${g.lat}/${g.lon}">${T('openMap')}</a></div></div><div class="foot">${T('geoWarn')}</div>`;
+  if (m.legacyPTS) h += `<div class="foot warn" style="margin-top:12px">${T('legacy')}</div>`;
+  h += `<h3>${T('view')}</h3><div class="group"><div class="row col"><div style="display:flex"><span class="k">${T('ptSize')}</span><span class="v" id="psv">${S.ptSize.toFixed(1)}</span></div><input type="range" id="ps" min="1" max="6" step="0.5" value="${S.ptSize}"></div>
+    <div class="row"><span class="k">${T('showTargets')}</span><input type="checkbox" class="sw" id="stg" ${S.showTargets ? 'checked' : ''}></div>
+    <div class="row"><span class="k">${T('showBox')}</span><input type="checkbox" class="sw" id="sbx" ${S.showBox ? 'checked' : ''}></div></div>`;
+  return h;
+}
+function axisRow(i, name) {
+  const lim = S.boxLim || boxLimits(); const b = S.box;
+  const r = (side) => { const v = side ? b.hi[i] : b.lo[i]; return `<div class="axis"><b>${name}${side ? '+' : '−'}</b><input type="range" data-ax="${i}" data-side="${side}" min="${lim.lo[i].toFixed(3)}" max="${lim.hi[i].toFixed(3)}" step="0.005" value="${v}"><input class="num" data-axn="${i}" data-side="${side}" value="${v.toFixed(3)}"><button class="mini" data-rf="${i}" data-side="${side}" title="Reset">${ICON.reset}</button></div>`; };
+  return r(0) + r(1);
+}
+function boxLimits() { const f = MS.fitBox(S.scan, S.box.rot, S.box.pivot); const m = 0.25; S.boxLim = { lo: f.lo.map(v => v - m), hi: f.hi.map(v => v + m), fit: f }; return S.boxLim; }
+function panelBox() {
+  const b = S.box; let h = '';
+  h += `<h3>${T('tBox')}</h3><div class="group"><div class="row"><span class="k">${T('boxOn')}</span><input type="checkbox" class="sw" id="bon" ${S.boxOn ? 'checked' : ''}></div>
+  <div class="row col"><div style="display:flex;align-items:center"><span class="k">${T('rotation')}</span><input class="num" id="rotn" value="${b.rot.toFixed(1)}">&nbsp;°<button class="mini" id="rot0" title="Reset">${ICON.reset}</button></div><input type="range" id="rot" min="-90" max="90" step="0.1" value="${b.rot}"></div></div>
+  <div class="foot">${T('boxFoot')}</div>
+  <h3>${T('faces')}</h3><div class="group"><div class="row col" style="gap:2px">${axisRow(0, 'X')}${axisRow(1, 'Y')}${axisRow(2, 'Z')}</div></div>
+  <div class="btns"><button class="btn" id="bReset">${T('resetAll')}</button><button class="btn" id="bFitK">${T('fitKeep')}</button>
+  <button class="btn" id="bSz">${T('sliceZ')}</button><button class="btn" id="bUndo" ${S.undo.length ? '' : 'disabled'}>${T('undo')}</button>
+  <button class="btn" id="bSy">${T('sliceY')}</button><button class="btn" id="bSx">${T('sliceX')}</button></div>`;
+  const secs = S.scan.manifest.sections || [];
+  if (secs.length) h += `<h3>${T('phoneSections')}</h3><div class="group">${secs.map((s, i) => `<div class="row"><span class="k">${esc(s.name)}<span class="sub">${s.size.map(v => v.toFixed(2)).join(' × ')} m · ${s.rotationZ_deg || 0}° · ${T(s.look) || s.look}</span></span><button class="btn" style="width:auto;padding:7px 14px" data-sec="${i}">${T('apply')}</button></div>`).join('')}</div>`;
+  return h;
+}
+function sheetDefs() {
+  // file names as in the iPhone app (DrawingExport / ViewMode.fileTag)
+  const e = S.exp, d = [];
+  if (e.views.top) d.push({ key: 'top', view: 'top', kind: 'plan', label: T('plan'), file: 'Pianta' });
+  const el = [['+y', 'Prospetto_Fronte'], ['-y', 'Prospetto_Retro'], ['+x', 'Prospetto_Sinistro'], ['-x', 'Prospetto_Destro']];
+  el.forEach(([v, n]) => { if (e.views[v]) d.push({ key: v, view: v, kind: 'elev', label: T('elev') + ' ' + T(v), file: n }); });
+  if (e.views.bottom) d.push({ key: 'bottom', view: 'bottom', kind: 'bottom', label: T('bottomName'), file: 'Intradosso' });
+  if (e.views.section) { const nm = (e.secName || 'A').replace(/[^\w-]+/g, '_'); d.push({ key: 'sez_' + nm, view: e.secLook, kind: 'section', label: (LANG === 'it' ? 'Sezione ' : 'Section ') + e.secName, file: 'Sezione_' + nm }); }
+  return d;
+}
+const stamp = () => { const t = new Date(), p = n => String(n).padStart(2, '0'); return `${t.getFullYear()}${p(t.getMonth() + 1)}${p(t.getDate())}_${p(t.getHours())}${p(t.getMinutes())}${p(t.getSeconds())}`; };
+function panelExport() {
+  const e = S.exp, m = S.scan.manifest, fs = 'showDirectoryPicker' in window; let h = '';
+  const ck = (k, lbl) => `<div class="row"><span class="k">${lbl}</span><input type="checkbox" class="check" data-v="${k}" ${e.views[k] ? 'checked' : ''}></div>`;
+  h += `<h3>${T('sheets')}</h3><div class="group">${ck('top', T('plan'))}${ck('+y', T('elev') + ' ' + T('+y'))}${ck('-y', T('elev') + ' ' + T('-y'))}${ck('+x', T('elev') + ' ' + T('+x'))}${ck('-x', T('elev') + ' ' + T('-x'))}${ck('bottom', T('bottomName'))}${ck('section', T('section'))}
+   ${e.views.section ? `<div class="row"><span class="k">${T('secName')}</span><input class="txt" data-f="secName" value="${esc(e.secName)}"></div><div class="row"><span class="k">${T('secLook')}</span><select class="sel" data-f="secLook">${['+y', '-y', '+x', '-x', 'top'].map(v => `<option value="${v}" ${e.secLook === v ? 'selected' : ''}>${T(v)}</option>`).join('')}</select></div>` : ''}</div>`;
+  h += `<h3>${T('rendering')}</h3><div class="group">
+   <div class="row"><span class="k">${T('scale')}</span><select class="sel" data-f="scale">${[10, 20, 25, 50, 100, 200, 500].map(v => `<option value="${v}" ${+e.scale === v ? 'selected' : ''}>1:${v}</option>`).join('')}</select></div>
+   <div class="row"><span class="k">${T('mmpx')}</span><input class="num" data-f="mmpx" value="${e.mmpx}"></div>
+   <div class="row"><span class="k">${T('splat')}<span class="sub">0 = auto (${MS.defaultSplat(S.scan, e.mmpx / 1000)})</span></span><input class="num" data-f="splat" value="${e.splat}"></div>
+   <div class="row"><span class="k">${T('bg')}</span><select class="sel" data-f="bg"><option value="white" ${e.bg === 'white' ? 'selected' : ''}>${T('white')}</option><option value="transparent" ${e.bg === 'transparent' ? 'selected' : ''}>${T('transparent')}</option></select></div></div>`;
+  const sw = (f, lbl, dis) => `<div class="row"><span class="k">${lbl}</span><input type="checkbox" class="sw" data-b="${f}" ${e[f] ? 'checked' : ''} ${dis ? 'disabled' : ''}></div>`;
+  h += `<h3>${T('dxf')}</h3><div class="group">${sw('dims', T('dims'))}${sw('targets', T('tgts'))}${sw('targetsAll', T('tgtsAll'))}${sw('georef', T('georef'), !m.geo)}${sw('utm', T('utm'), !m.geo)}${sw('merged', T('merged'))}</div>`;
+  h += `<h3>${T('titleBlock')}</h3><div class="group">${['studio', 'tecnico', 'note'].map(k => `<div class="row"><span class="k">${T(k)}</span><input class="txt" data-tb="${k}" value="${esc(e.tb[k])}" placeholder="—"></div>`).join('')}</div>`;
+  h += `<h3>${T('cloud')}</h3><div class="group">${sw('pts', T('pts'))}${sw('ptsBox', T('ptsBox'))}<div class="row"><span class="k" style="color:var(--label3)">${T('e57')}</span><span class="v">${T('soon')}</span></div></div>`;
+  h += `<h3>${T('dest')}</h3><div class="group">${fs ? `<div class="row"><span class="k">${T('folder')}<span class="sub">${S.dirHandle ? esc(S.dirHandle.name) + ' / ' + esc(m.project) : T('zip')}</span></span><button class="btn" style="width:auto;padding:7px 14px" id="bDir">${T('chooseFolder')}</button></div>` : `<div class="row"><span class="k">${T('zip')}</span></div>`}</div>
+   ${fs ? '' : `<div class="foot">${T('noFS')}</div>`}`;
+  const ss = [...S.sessionSheets.values()];
+  h += `<h3>${T('sessionSheets')}</h3><div class="group">${ss.length ? ss.map(s => `<div class="row"><span class="k">${esc(s.def.label)}<span class="sub">1:${s.scale} · ${s.ortho.W}×${s.ortho.H} px</span></span><button class="mini" data-rm="${esc(s.def.key)}">${ICON.x}</button></div>`).join('') : `<div class="row"><span class="v" style="text-align:left">${T('none')}</span></div>`}</div>`;
+  h += `<div style="margin-top:18px"><button class="btn primary" id="bExport">${T('exportBtn')}</button></div><div class="foot">${T('exportFoot')}</div><div class="log" id="xlog"></div>`;
+  return h;
+}
+function pushUndo() { S.undo.push(JSON.parse(JSON.stringify(S.box))); if (S.undo.length > 100) S.undo.shift(); }
+function setBox(nb, keepLim) { S.box = nb; if (!keepLim) S.boxLim = null; requestRender(); }
+function bindPanel() {
+  const b = $('pbody');
+  if (S.tab === 'info') {
+    const ps = $('ps'); ps.oninput = () => { S.ptSize = +ps.value; $('psv').textContent = S.ptSize.toFixed(1); requestRender(); };
+    $('stg').onchange = e => { S.showTargets = e.target.checked; requestRender(); };
+    $('sbx').onchange = e => { S.showBox = e.target.checked; requestRender(); };
+    b.querySelectorAll('[data-tg]').forEach(c => c.onclick = () => { const t = S.scan.manifest.targets[+c.dataset.tg]; CAM.target = [t.x, t.y, t.z]; if (S.view === 'persp') CAM.dist = 2.5; else CAM.oscale = 1.2; requestRender(); });
+  } else if (S.tab === 'box') {
+    $('bon').onchange = e => { S.boxOn = e.target.checked; requestRender(); };
+    const rot = $('rot'), rotn = $('rotn');
+    const setRot = (v, commit) => { v = Math.max(-180, Math.min(180, v)); const C = MS.boxCenter(S.box), sz = MS.boxSize(S.box);
+      // rotate box around its own centre, keep size
+      setBox(MS.boxFromCenter(C, sz, v, S.box.pivot), true); rot.value = v; rotn.value = v.toFixed(1); if (commit) { S.boxLim = null; renderPanel(); } };
+    rot.onpointerdown = () => pushUndo(); rot.oninput = () => setRot(+rot.value); rot.onchange = () => setRot(+rot.value, true);
+    rotn.onchange = () => { pushUndo(); setRot(parseFloat(rotn.value.replace(',', '.')) || 0, true); };
+    $('rot0').onclick = () => { pushUndo(); setRot(0, true); };
+    b.querySelectorAll('input[type=range][data-ax]').forEach(r => {
+      r.onpointerdown = () => pushUndo();
+      r.oninput = () => { const i = +r.dataset.ax, side = +r.dataset.side; let v = +r.value; const nb = JSON.parse(JSON.stringify(S.box));
+        if (side) nb.hi[i] = Math.max(v, nb.lo[i] + 0.01); else nb.lo[i] = Math.min(v, nb.hi[i] - 0.01);
+        setBox(nb, true); b.querySelector(`.num[data-axn="${i}"][data-side="${side}"]`).value = (side ? nb.hi[i] : nb.lo[i]).toFixed(3); };
+    });
+    b.querySelectorAll('.num[data-axn]').forEach(n => n.onchange = () => { pushUndo(); const i = +n.dataset.axn, side = +n.dataset.side, v = parseFloat(n.value.replace(',', '.')); if (isNaN(v)) return;
+      const nb = JSON.parse(JSON.stringify(S.box)); if (side) nb.hi[i] = Math.max(v, nb.lo[i] + 0.01); else nb.lo[i] = Math.min(v, nb.hi[i] - 0.01); setBox(nb, true); renderPanel(); });
+    b.querySelectorAll('[data-rf]').forEach(btn => btn.onclick = () => { pushUndo(); const i = +btn.dataset.rf, side = +btn.dataset.side; const f = MS.fitBox(S.scan, S.box.rot, S.box.pivot);
+      const nb = JSON.parse(JSON.stringify(S.box)); if (side) nb.hi[i] = f.hi[i]; else nb.lo[i] = f.lo[i]; setBox(nb, true); renderPanel(); });
+    $('bReset').onclick = () => { pushUndo(); setBox(MS.fitBox(S.scan, 0)); renderPanel(); fitView(); };
+    $('bFitK').onclick = () => { pushUndo(); setBox(MS.fitBox(S.scan, S.box.rot, S.box.pivot)); renderPanel(); };
+    $('bUndo').onclick = undo;
+    const slice = (axis, center, th) => { pushUndo(); const nb = JSON.parse(JSON.stringify(S.box)); nb.lo[axis] = center - th / 2; nb.hi[axis] = center + th / 2; setBox(nb, true); renderPanel(); };
+    $('bSz').onclick = () => { const f = S.boxLim ? S.boxLim.fit : MS.fitBox(S.scan, S.box.rot, S.box.pivot); pushUndo(); const nb = JSON.parse(JSON.stringify(S.box)); nb.lo[2] = f.lo[2] - 0.05; nb.hi[2] = f.lo[2] + 1.20; setBox(nb, true); renderPanel(); setView('top'); };
+    $('bSy').onclick = () => { slice(1, (S.box.lo[1] + S.box.hi[1]) / 2, 0.30); setView('+y'); };
+    $('bSx').onclick = () => { slice(0, (S.box.lo[0] + S.box.hi[0]) / 2, 0.30); setView('+x'); };
+    b.querySelectorAll('[data-sec]').forEach(btn => btn.onclick = () => { const s = S.scan.manifest.sections[+btn.dataset.sec]; pushUndo();
+      setBox(MS.boxFromCenter(s.center, s.size, s.rotationZ_deg || 0, S.box.pivot)); S.boxOn = true;
+      S.exp.views.section = true; S.exp.secName = s.name; S.exp.secLook = ['+y', '-y', '+x', '-x', 'top'].includes(s.look) ? s.look : (s.look === '-z' ? 'top' : '+y');
+      setView(S.exp.secLook === 'top' ? 'top' : S.exp.secLook); });
+  } else {
+    b.querySelectorAll('.check[data-v]').forEach(c => c.onchange = () => { S.exp.views[c.dataset.v] = c.checked; if (c.dataset.v === 'section') renderPanel(); });
+    b.querySelectorAll('[data-f]').forEach(el => el.onchange = () => { const f = el.dataset.f; let v = el.value; if (['scale', 'mmpx', 'splat'].includes(f)) v = parseFloat(String(v).replace(',', '.')) || 0;
+      S.exp[f] = v; if (f === 'scale') { S.exp.mmpx = v / 10; } store.set('exp', { scale: S.exp.scale, tb: S.exp.tb }); renderPanel(); });
+    b.querySelectorAll('[data-b]').forEach(el => el.onchange = () => { S.exp[el.dataset.b] = el.checked; });
+    b.querySelectorAll('[data-tb]').forEach(el => el.oninput = () => { S.exp.tb[el.dataset.tb] = el.value; store.set('exp', { scale: S.exp.scale, tb: S.exp.tb }); });
+    b.querySelectorAll('[data-rm]').forEach(el => el.onclick = () => { S.sessionSheets.delete(el.dataset.rm); renderPanel(); });
+    const bd = $('bDir'); if (bd) bd.onclick = async () => { try { S.dirHandle = await showDirectoryPicker({ mode: 'readwrite', id: 'materscan' }); renderPanel(); } catch (e) { if (e.name !== 'AbortError') toast(e.message, true); } };
+    $('bExport').onclick = runExport;
+  }
+}
+function undo() { if (!S.undo.length) return; setBox(S.undo.pop()); renderPanel(); }
+addEventListener('keydown', e => {
+  if (e.target.matches('input,select,textarea')) return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+  else if (e.key === 'f') fitView();
+  else if ('1234567'.includes(e.key) && S.scan) setView(['persp', 'top', '+y', '-y', '+x', '-x', 'bottom'][+e.key - 1]);
+});
+
+/* ================= Export ================= */
+async function makeSink(project) {
+  if (S.dirHandle) {
+    let root = S.dirHandle;
+    if (root.name !== project) root = await root.getDirectoryHandle(project, { create: true });
+    const dirFor = async (path) => { const parts = path.split('/'); let d = root; for (const p of parts.slice(0, -1)) d = await d.getDirectoryHandle(p, { create: true }); return [d, parts[parts.length - 1]]; };
+    return { kind: 'fs', name: S.dirHandle.name === project ? project : S.dirHandle.name + '/' + project,
+      async write(path, chunks) { const [d, f] = await dirFor(path); const fh = await d.getFileHandle(f, { create: true }); const w = await fh.createWritable();
+        for await (const c of chunks) await w.write(c); await w.close(); },
+      async finish() {} };
+  }
+  const zw = new MS.ZipWriter();
+  return { kind: 'zip', name: project + '.zip',
+    async write(path, chunks) { const arr = []; for await (const c of chunks) arr.push(c); zw.add(project + '/' + path, arr); },
+    async finish() { const blob = new Blob(zw.finish(), { type: 'application/zip' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = project + '.zip'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); } };
+}
+const enc = new TextEncoder();
+const safe = s => String(s || 'Rilievo').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'Rilievo';
+async function runExport() {
+  const e = S.exp, scan = S.scan, m = scan.manifest, defs = sheetDefs();
+  if (!defs.length && !e.pts) { toast(T('noSheets'), true); return; }
+  const btn = $('bExport'); btn.disabled = true; const log = $('xlog'); log.innerHTML = '';
+  const L = s => { log.insertAdjacentHTML('beforeend', `<div>${esc(s)}</div>`); };
+  const project = safe(m.project), rilievo = safe(m.scan);
+  const date = new Date().toLocaleDateString('it-IT'), ts = stamp();
+  try {
+    const sink = await makeSink(project);
+    const res = e.mmpx / 1000, splat = e.splat > 0 ? Math.round(e.splat) : MS.defaultSplat(scan, res);
+    const dpcm = 1 / (res / e.scale * 100);
+    const opts = { scale: e.scale, dimensions: e.dims, dimTextMM: e.dimTextMM, targets: e.targets, targetsAllInElevations: e.targetsAll, targetCrossMM: e.targetCrossMM,
+      georef: e.georef, utm: e.utm && !!m.geo, geo: m.geo, titleBlock: e.tb, t: T, date };
+    const box = S.boxOn ? S.box : MS.fitBox(scan, S.box.rot, S.box.pivot);
+    for (let k = 0; k < defs.length; k++) {
+      const d = defs[k];
+      hud(T('rendering') + ' – ' + d.label, 0, `${k + 1}/${defs.length}`);
+      const o = await MS.renderOrtho(scan, box, d.view, res, { splat, background: e.bg, utm: opts.utm, geo: m.geo, onProgress: f => hud(T('rendering') + ' – ' + d.label, f * 0.8, `${k + 1}/${defs.length}`) });
+      const base = `${rilievo}_${d.file}_${ts}`, tif = base + '.tif';
+      hud(T('writing') + ' – ' + tif, 0.85, `${o.W} × ${o.H} px`); await tick();
+      await sink.write('Ortofoto/' + tif, MS.tiffParts(o.W, o.H, o.rgba, e.bg === 'transparent', dpcm, 'MaterScan Desk'));
+      await sink.write('Ortofoto/' + base + '.tfw', [enc.encode(MS.worldFile(o.placement))]);
+      const sheet = { def: d, label: d.label, ortho: o, tifName: tif, scale: e.scale };
+      const geom = MS.buildSheetGeometry(scan, box, sheet, opts);
+      sheet.geom = geom;
+      const doc = new MS.DxfDoc({ dimscale: e.scale, colors: e.colors });
+      MS.emitSheet(doc, sheet, geom, [0, 0], '', '..\\Ortofoto\\' + tif);
+      await sink.write('DWG-DXF/' + base + '.dxf', [enc.encode(doc.toString())]);
+      const F = MS.boxFrame(box);
+      await sink.write('DWG-DXF/' + base + '_info.txt', [enc.encode(MS.infoText(scan, { utm: opts.utm && d.view === 'top', lines: {
+        'Elaborato': d.label, 'Scala': '1:' + e.scale, 'Risoluzione ortofoto': e.mmpx + ' mm/pixel (' + o.W + ' x ' + o.H + ' px)', 'Punti nel box': o.count,
+        'Box centro (m)': F.C.map(v => v.toFixed(3)).join(' '), 'Box dimensioni (m)': MS.boxSize(box).map(v => v.toFixed(3)).join(' '), 'Box rotazione Z': box.rot.toFixed(2) + ' gradi' } }))]);
+      S.sessionSheets.set(d.key, sheet);
+      o.rgba = null; // free pixels, keep placement/bounds
+      L(`DWG-DXF/${base}.dxf · Ortofoto/${tif}`);
+    }
+    if (e.merged && S.sessionSheets.size) {
+      hud(T('writing') + ' – ' + rilievo + '_unito.dxf', 0.95); await tick();
+      const doc = new MS.DxfDoc({ dimscale: e.scale, colors: e.colors });
+      const order = s => ({ plan: 0, bottom: 1, elev: 2, section: 3 })[s.def.kind];
+      const list = [...S.sessionSheets.values()].sort((a, b) => order(a) - order(b));
+      // layer prefixes as in the iPhone app: PIANTA, INTRADOSSO, PROSP_1…, SEZ_A…
+      const cnt = { plan: 0, bottom: 0, elev: 0, section: 0 }, letter = n => { let t = ''; while (n > 0) { n--; t = String.fromCharCode(65 + n % 26) + t; n = Math.floor(n / 26); } return t; };
+      for (const s of list) { const k = s.def.kind, n = ++cnt[k];
+        s.def.prefix = k === 'plan' ? (n === 1 ? 'PIANTA_' : `PIANTA_${n}_`) : k === 'bottom' ? (n === 1 ? 'INTRADOSSO_' : `INTRADOSSO_${n}_`) : k === 'elev' ? `PROSP_${n}_` : `SEZ_${letter(n)}_`; }
+      let x = 0, y = 0, rowH = 0, cur = -1; const gap = 2 * e.scale / 50;
+      for (const s of list) { const g = s.geom, w = g.extent.x1 - g.extent.x0, h = g.extent.y1 - g.extent.y0;
+        if (order(s) !== cur) { if (cur >= 0) { y -= rowH + gap * 2; } x = 0; rowH = 0; cur = order(s); }
+        MS.emitSheet(doc, s, g, [x - g.extent.x0, y - g.extent.y1], s.def.prefix, '..\\..\\Ortofoto\\' + s.tifName); x += w + gap; rowH = Math.max(rowH, h); }
+      await sink.write('DWG-DXF/Unito/' + rilievo + '_unito.dxf', [enc.encode(doc.toString())]);
+      L(`DWG-DXF/Unito/${rilievo}_unito.dxf`);
+    }
+    if (e.pts) {
+      const gen = MS.ptsChunks(scan, e.ptsBox ? box : null);
+      let i = 0; const total = Math.ceil(scan.count / 100000) + 1;
+      async function* chunks() { for (const c of gen) { if (++i % 5 === 0) { hud(T('writing') + ' – .pts', i / total); await tick(); } yield c; } }
+      await sink.write('Scansioni/' + rilievo + '.pts', chunks());
+      await sink.write('Scansioni/' + rilievo + '_pts_info.txt', [enc.encode(MS.infoText(scan, { utm: false, lines: { 'Formato': 'PTS: numero punti, poi x y z intensity r g b', 'Filtro': e.ptsBox ? 'solo punti nel section box' : 'nuvola completa' } }))]);
+      L(`Scansioni/${rilievo}.pts`);
+    }
+    await sink.finish();
+    hud(null); toast(T('done') + ' · ' + sink.name);
+  } catch (err) { console.error(err); hud(null); toast(T('err') + ': ' + err.message, true); }
+  finally { btn.disabled = false; if (S.tab === 'export') { const keep = log.innerHTML; renderPanel(); $('xlog').innerHTML = keep; } }
+}
+
+/* ================= Boot ================= */
+applyLang(); applyTheme(); renderChrome();
+if (!gl) toast('WebGL2 non disponibile in questo browser', true);
+window.__MS_DESK = { S, openFile, setView, runExport, CAM };
+
+</script>
+</body>
+</html>

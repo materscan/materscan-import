@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MaterScan – rilievi LiDAR</title>
+<meta name="description" content="MaterScan trasforma iPhone e iPad con LiDAR in uno strumento di rilievo architettonico: nuvola di punti, target QR, ortofoto in scala, DXF e modello IFC.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0b0d10">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet, precise, studio-grade; lowercase headlines, lots of air (after bbf.com)
+   IDEA: the page behaves like a LiDAR scan – things appear as if captured by a sweeping sensor
+   PICTURE: a live point cloud of a room that scans itself in; later the same room as IFC walls
+   COLOUR and TYPE: near-black, white, the app icon gradient #3EA0FF → #0050D0; Inter Tight light + Inter
+   LAYOUT: hero, numbers, three steps (picture beside each), cards, BIM, concept maps, tagline, export, accuracy, form */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0d10);--ink:light-dark(#0b0d10,#eef0f3);--mute:light-dark(#5d6470,#9aa3af);--line:light-dark(#e4e6ea,#262b33);--soft:light-dark(#f3f5f8,#12151a);--card:light-dark(#ffffff,#181c22);--acc:light-dark(#0050D0,#3EA0FF);--dark:#0b0d10;--b1:#3EA0FF;--b2:#0050D0;--grad:linear-gradient(135deg,#3EA0FF,#0050D0);--ease:cubic-bezier(.22,1,.36,1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+html.lenis,html.lenis body{height:auto}.lenis.lenis-smooth{scroll-behavior:auto!important}.lenis.lenis-stopped{overflow:hidden}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:300;letter-spacing:-.03em;line-height:1.05;margin:0;text-wrap:balance}
+a{color:inherit;text-decoration:none}
+.band{padding:clamp(64px,10vw,160px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.btn{display:inline-flex;align-items:center;gap:.6em;min-height:48px;padding:0 26px;border-radius:999px;border:1px solid currentColor;font:500 15px Inter,sans-serif;background:none;color:inherit;cursor:pointer;transition:background .5s var(--ease),color .5s var(--ease),opacity .5s}
+.btn:hover,.btn:focus-visible{background:var(--ink);color:var(--bg)}
+.btn.solid{background:var(--grad);border:0;color:#fff}.btn.solid:hover{opacity:.85;color:#fff}
+:focus-visible{outline:2px solid var(--b1);outline-offset:3px}
+.rv{opacity:0;transform:translateY(40px);transition:opacity 1.2s var(--ease),transform 1.2s var(--ease)}
+.rv.in{opacity:1;transform:none}
+.ln{display:block;overflow:hidden;padding-bottom:.08em}.ln>span{display:block;transform:translateY(110%);transition:transform 1.3s var(--ease)}
+.in .ln>span,.ln.in>span{transform:none}
+.ln:nth-child(2)>span{transition-delay:.08s}.ln:nth-child(3)>span{transition-delay:.16s}
+.head{display:flex;justify-content:space-between;align-items:end;gap:24px;flex-wrap:wrap;margin-bottom:clamp(40px,5vw,64px)}
+.head h2{font-size:clamp(36px,5vw,72px)}.head p{color:var(--mute);max-width:26em;margin:0}
+.tagx{display:inline-block;font-size:13px;padding:4px 12px;border-radius:99px;border:1px solid var(--acc);color:var(--acc);margin-bottom:18px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}.ln>span{transform:none}}
+</style>
+</head>
+<body>
+
+<style>
+#pre{position:fixed;inset:0;z-index:100;background:var(--dark);color:#fff;display:grid;place-items:end start;padding:max(5vw,20px);transition:transform 1.1s var(--ease)}
+#pre.go{transform:translateY(-100%)}
+#pre .n{font:300 clamp(72px,16vw,220px)/1 "Inter Tight",sans-serif;letter-spacing:-.05em}
+#pre .t{font-size:14px;color:#9aa3af;margin-top:8px}
+#pre .bar{position:absolute;left:0;bottom:0;height:2px;background:var(--grad);width:0}
+</style>
+<div id="pre" aria-hidden="true"><div><div class="n" id="preN">0</div><div class="t">calibrazione sensore</div></div><div class="bar" id="preB"></div></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="icg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3EA0FF"/><stop offset="1" stop-color="#0050D0"/></linearGradient><symbol id="icon" viewBox="0 0 1024 1024"><rect width="1024" height="1024" rx="230" fill="url(#icg)"/><g fill="none" stroke="#fff" stroke-width="44" stroke-linejoin="round" stroke-linecap="round"><path d="M512 208 800 368v288L512 816 224 656V368z"/><path d="M224 368l288 160 288-160M512 528v288" opacity=".7"/></g><g fill="#fff"><circle cx="352" cy="480" r="26"/><circle cx="416" cy="592" r="26"/><circle cx="656" cy="496" r="26"/><circle cx="608" cy="640" r="26"/><circle cx="512" cy="352" r="26"/></g></symbol></defs></svg>
+
+<style>
+header{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px max(5vw,16px);color:#fff;transition:transform .7s var(--ease),background .6s;will-change:transform}
+header.solid{background:rgba(255,255,255,.97);color:#0b0d10;box-shadow:0 1px 0 rgba(11,13,16,.08)}
+header.hide{transform:translateY(-110%)}
+.logo{display:flex;align-items:center;gap:10px;font:500 17px "Inter Tight",sans-serif;letter-spacing:-.01em}
+.logo svg{width:30px;height:30px}
+nav.top{display:flex;gap:26px;font-size:14px}
+nav.top a{position:relative;opacity:.85}nav.top a::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:1px;background:currentColor;transform:scaleX(0);transform-origin:right;transition:transform .6s var(--ease)}
+nav.top a:hover{opacity:1}nav.top a:hover::after{transform:scaleX(1);transform-origin:left}
+.mbtn{background:none;border:0;color:inherit;font:500 14px Inter,sans-serif;cursor:pointer;min-height:44px;display:flex;align-items:center;gap:10px}
+.mbtn i{display:block;width:22px;height:1px;background:currentColor;box-shadow:0 6px 0 currentColor;transform:translateY(-3px)}
+@media(max-width:1120px){nav.top{display:none}}
+#menu{position:fixed;inset:0;z-index:60;background:var(--grad);color:#fff;padding:90px max(5vw,16px) 40px;display:flex;flex-direction:column;justify-content:space-between;clip-path:inset(0 0 100% 0);transition:clip-path 1s var(--ease);overflow:auto}
+#menu.open{clip-path:inset(0 0 0 0)}
+#menu a.big{display:block;font:300 clamp(36px,7vw,88px)/1.12 "Inter Tight",sans-serif;letter-spacing:-.04em;opacity:.6;transition:opacity .4s,transform .6s var(--ease)}
+#menu a.big:hover{opacity:1;transform:translateX(12px)}
+#menu .x{position:absolute;top:16px;right:max(5vw,16px);color:#fff}
+#menu .foot{display:flex;flex-wrap:wrap;gap:24px;font-size:14px;opacity:.85;margin-top:32px}
+</style>
+<header id="hd">
+  <a class="logo" href="#top"><svg aria-hidden="true"><use href="#icon"/></svg>materscan</a>
+  <nav class="top"><a href="#flusso">flusso</a><a href="#funzioni">funzioni</a><a href="#bim">bim</a><a href="#metodo">metodo</a><a href="#export">export</a><a href="#precisione">precisione</a><a href="#download">download</a><a href="#contatti">contatti</a></nav>
+  <button class="mbtn" id="mOpen" aria-expanded="false" aria-controls="menu">menu <i></i></button>
+</header>
+<div id="menu" role="dialog" aria-label="menu">
+  <button class="mbtn x" id="mClose">chiudi</button>
+  <div><a class="big" href="#flusso">flusso</a><a class="big" href="#funzioni">funzioni</a><a class="big" href="#bim">dal rilievo al bim</a><a class="big" href="#metodo">metodo</a><a class="big" href="#export">export</a><a class="big" href="#precisione">precisione</a><a class="big" href="#download">download</a><a class="big" href="/blender">add-on blender</a><a class="big" href="#contatti">contatti</a></div>
+  <div class="foot"><a href="mailto:info@materscan.com">info@materscan.com</a><span>iPhone e iPad con LiDAR</span></div>
+</div>
+
+<style>
+#top{position:relative;height:100svh;min-height:600px;background:var(--dark);color:#fff;overflow:hidden}
+#cloud{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:pan-y}
+#top .copy{position:absolute;left:max(5vw,16px);right:max(5vw,16px);bottom:clamp(40px,8vh,90px);display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:32px;align-items:end;pointer-events:none}
+#top h1{font-size:clamp(44px,7.4vw,112px)}
+#top p{color:#b7bfca;max-width:440px;margin:0 0 20px}
+#top .cta{pointer-events:auto;display:flex;flex-wrap:wrap;gap:12px}
+#top .hud{position:absolute;top:86px;right:max(5vw,16px);font:12px/1.7 Inter,sans-serif;color:#7c8594;text-align:right;font-variant-numeric:tabular-nums}
+#top .hud b{color:#fff;font-weight:500}
+@media(max-width:760px){#top .copy{grid-template-columns:1fr}#top .hud{display:none}}
+</style>
+<section id="top">
+  <canvas id="cloud" aria-label="nuvola di punti di una stanza che si compone come durante una scansione"></canvas>
+  <div class="hud" aria-hidden="true">punti <b id="hudN">0</b><br>target <b>3</b><br>unità <b>m</b> · Z-up</div>
+  <div class="copy" id="heroCopy">
+    <h1><span class="ln"><span>il rilievo</span></span><span class="ln"><span>architettonico,</span></span><span class="ln"><span>in tasca.</span></span></h1>
+    <div class="rv" id="heroSub">
+      <p>MaterScan trasforma iPhone e iPad con LiDAR in uno strumento di rilievo: nuvola di punti, target QR, ortofoto in scala, DXF pronti per il CAD e ora anche il modello IFC.</p>
+      <div class="cta"><a class="btn solid" href="#contatti">richiedi la beta</a><a class="btn" href="#metodo">come si lavora</a></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.intro h2{font-size:clamp(32px,4.4vw,60px);max-width:16em;margin-bottom:clamp(48px,7vw,96px)}
+.intro h2 em{font-style:normal;color:var(--mute)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line)}
+.stats div{padding:28px 24px 0 0;border-right:1px solid var(--line);margin-right:24px}
+.stats div:last-child{border:0}
+.stats b{display:block;font:300 clamp(40px,5vw,72px)/1 "Inter Tight",sans-serif;letter-spacing:-.04em;white-space:nowrap}
+.stats span{color:var(--mute);font-size:15px}
+@media(max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:36px}.stats div:nth-child(2){border:0}}
+</style>
+<section class="band intro"><div class="wrap">
+  <h2 class="rv">pensato per lo studio tecnico. <em>semplice in cantiere, rigoroso quando il disegno arriva sul tavolo del CAD.</em></h2>
+  <div class="stats">
+    <div class="rv"><b>±1–2 cm</b><span>precisione tipica del LiDAR a breve distanza</span></div>
+    <div class="rv"><b>100</b><span>target QR numerati, uno per foglio A4</span></div>
+    <div class="rv"><b>1:50</b><span>ortofoto in scala a 5 mm per pixel</span></div>
+    <div class="rv"><b>5</b><span>formati di uscita: PTS, E57, TIFF, DXF e IFC</span></div>
+  </div>
+</div></section>
+
+<style>
+#flusso{background:var(--soft)}
+.steps{display:grid;gap:clamp(56px,8vw,120px)}
+.st{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,6vw,96px);align-items:center}
+.st:nth-child(even) .vis{order:2}
+.vis{position:relative;aspect-ratio:6/7;max-height:78vh;border-radius:28px;background:var(--dark);overflow:hidden;clip-path:inset(14% 6% 14% 6% round 28px);transition:clip-path 1.5s var(--ease)}
+.vis.in{clip-path:inset(0 0 0 0 round 28px)}
+.vis svg{position:absolute;inset:0;width:100%;height:100%;transform:scale(1.12);transition:transform 1.8s var(--ease);will-change:transform}
+.vis.in svg{transform:none}
+.st .k{display:flex;align-items:baseline;gap:14px;color:var(--acc);font-size:14px;margin-bottom:16px}
+.st .k b{font:300 64px/1 "Inter Tight",sans-serif;letter-spacing:-.04em}
+.st h3{font-size:clamp(32px,4vw,56px);margin-bottom:20px}
+.st p{color:var(--mute);max-width:30em;margin:0}
+.st ul{padding:0;margin:20px 0 0;list-style:none;color:var(--mute);max-width:30em}
+.st li{padding:10px 0;border-top:1px solid var(--line)}
+@media(max-width:860px){.st{grid-template-columns:1fr}.st:nth-child(even) .vis{order:0}.vis{aspect-ratio:5/4}}
+</style>
+<section class="band" id="flusso"><div class="wrap">
+  <div class="head"><h2 class="rv">dal cantiere al CAD,<br>in tre passaggi.</h2><p class="rv">Ogni passaggio ha la sua immagine: scorri veloce quanto vuoi, quello che vedi è sempre quello di cui stai leggendo.</p></div>
+  <div class="steps">
+    <div class="st">
+      <div class="vis" aria-hidden="true"><svg viewBox="0 0 600 700" preserveAspectRatio="xMidYMid slice"><defs><radialGradient id="gl" cx=".5" cy=".4" r=".6"><stop offset="0" stop-color="#3EA0FF" stop-opacity=".35"/><stop offset="1" stop-color="#3EA0FF" stop-opacity="0"/></radialGradient></defs><rect width="600" height="700" fill="url(#gl)"/><rect x="190" y="110" width="220" height="460" rx="38" fill="#15181e" stroke="#2b3038" stroke-width="2"/><rect x="204" y="124" width="192" height="432" rx="28" fill="#0e1116"/><g id="dots0"></g><g transform="translate(262 270)"><rect width="76" height="76" fill="#fff"/><rect x="8" y="8" width="20" height="20" fill="#0b0d10"/><rect x="48" y="8" width="20" height="20" fill="#0b0d10"/><rect x="8" y="48" width="20" height="20" fill="#0b0d10"/><rect x="36" y="36" width="8" height="8" fill="#0b0d10"/><rect x="50" y="52" width="10" height="10" fill="#0b0d10"/></g><rect x="252" y="260" width="96" height="96" fill="none" stroke="#3EA0FF" stroke-width="3"><animate attributeName="opacity" values="1;.3;1" dur="1.6s" repeatCount="indefinite"/></rect><text x="300" y="384" fill="#fff" font-family="Inter" font-size="15" text-anchor="middle">target 07</text><text x="300" y="530" fill="#7c8594" font-family="Inter" font-size="12" text-anchor="middle">acquisizione in corso</text></svg></div>
+      <div><div class="k rv"><b>01</b>scansione</div><h3 class="rv">cammini, il LiDAR rileva.</h3><p class="rv">La nuvola di punti si forma mentre ti muovi. Colori e vibrazione dicono dove i dati sono buoni e dove serve ripassare; i target QR stampati dall'app vengono letti e numerati da soli.</p><ul class="rv"><li>punti filtrati per affidabilità e distanza dal sensore</li><li>avviso se ti muovi troppo in fretta</li><li>riconoscimento di muri e aperture con RoomPlan, facoltativo</li></ul></div>
+    </div>
+    <div class="st">
+      <div class="vis" aria-hidden="true"><svg viewBox="0 0 600 700" preserveAspectRatio="xMidYMid slice"><g id="dots1"></g><line x1="150" y1="420" x2="450" y2="300" stroke="#3EA0FF" stroke-width="2" stroke-dasharray="6 6"/><circle cx="150" cy="420" r="10" fill="#fff"/><circle cx="450" cy="300" r="10" fill="#fff"/><text x="150" y="452" fill="#fff" font-family="Inter" font-size="14" text-anchor="middle">T1</text><text x="450" y="284" fill="#fff" font-family="Inter" font-size="14" text-anchor="middle">T2</text><g font-family="Inter" fill="#fff"><rect x="70" y="520" width="460" height="110" rx="18" fill="#15181e"/><text x="96" y="556" font-size="12" fill="#7c8594">distanza reale</text><text x="96" y="590" font-size="26">3,250 m</text><text x="250" y="556" font-size="12" fill="#7c8594">fattore</text><text x="250" y="590" font-size="26">1,0042</text><text x="390" y="556" font-size="12" fill="#7c8594">RMS</text><text x="390" y="590" font-size="26" fill="#3EA0FF">6 mm</text><text x="96" y="616" font-size="11" fill="#5d6470">valori di esempio</text></g></svg></div>
+      <div><div class="k rv"><b>02</b>ottimizzazione</div><h3 class="rv">la misura torna giusta.</h3><p class="rv">Fusione dei punti sovrapposti, rimozione degli isolati, riscalatura su una distanza reale tra due target. Fattore di scala ed errore residuo sono sempre davanti agli occhi.</p><ul class="rv"><li>la scansione grezza non viene mai toccata</li><li>ogni passaggio crea una nuova versione</li><li>più scansioni si uniscono a catena sui target comuni</li></ul></div>
+    </div>
+    <div class="st">
+      <div class="vis" aria-hidden="true"><svg viewBox="0 0 600 700" preserveAspectRatio="xMidYMid slice"><rect width="600" height="700" fill="#0b0d10"/><rect x="80" y="90" width="440" height="520" fill="#f4f5f7"/><g id="ortho"></g><g stroke="#0b0d10" fill="none"><rect x="120" y="140" width="360" height="300" stroke-width="5"/><line x1="200" y1="140" x2="300" y2="140" stroke="#f4f5f7" stroke-width="7"/><path d="M200 140a100 100 0 0 0 100 100" stroke-width="1" stroke-dasharray="4 4"/></g><g stroke="#0050D0" stroke-width="1"><line x1="120" y1="470" x2="480" y2="470"/><line x1="120" y1="462" x2="120" y2="478"/><line x1="480" y1="462" x2="480" y2="478"/></g><text x="300" y="462" fill="#0050D0" font-family="Inter" font-size="13" text-anchor="middle">6,00</text><rect x="320" y="520" width="200" height="90" fill="none" stroke="#0b0d10"/><g font-family="Inter" fill="#0b0d10"><text x="334" y="546" font-size="13">MS_CARTIGLIO</text><text x="334" y="568" font-size="11" fill="#5d6470">pianta · 1:50 · metri</text><text x="334" y="590" font-size="11" fill="#5d6470">ortofoto 5 mm/px</text></g><text x="96" y="600" fill="#5d6470" font-family="Inter" font-size="11">DXF R2000 · $INSUNITS 6</text></svg></div>
+      <div><div class="k rv"><b>03</b>export</div><h3 class="rv">apri in AutoCAD e disegni.</h3><p class="rv">Ortofoto TIFF in scala con world file, DXF in metri con le ortofoto già inserite su layer ordinati, nuvola in PTS ed E57 per CloudCompare, pacchetto per Blender e MaterScan Desk.</p><ul class="rv"><li>una cartella per lavoro, pronta da condividere</li><li>file di resoconto con scala, RMS e sistema di riferimento</li></ul></div>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.card{position:relative;border-radius:22px;overflow:hidden;aspect-ratio:3/4;background:var(--dark);color:#fff;clip-path:inset(12% 0 0 0 round 22px);transition:clip-path 1.4s var(--ease)}
+.card.in{clip-path:inset(0 0 0 0 round 22px)}
+.card svg{position:absolute;inset:0;width:100%;height:100%;transition:transform 1.4s var(--ease);will-change:transform}
+.card:hover svg{transform:scale(1.07)}
+.card::after{content:"";position:absolute;inset:auto 0 0 0;height:48%;background:linear-gradient(to top,rgba(11,13,16,.88),rgba(11,13,16,0));pointer-events:none}
+.card .c{position:absolute;left:22px;right:22px;bottom:22px;z-index:1}
+.card h3{font-size:26px;margin-bottom:6px}
+.card p{margin:0;font-size:14px;color:#c3cad4}
+@media(max-width:1000px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.cards{grid-template-columns:1fr}.card{aspect-ratio:1/1}}
+</style>
+<section class="band" id="funzioni"><div class="wrap">
+  <div class="head"><h2 class="rv">gli strumenti<br>di cui ti fidi.</h2><p class="rv">Quattro funzioni che fanno la differenza fra un modello 3D carino e un rilievo da cui si può disegnare.</p></div>
+  <div class="cards">
+    <a class="card" href="#flusso"><svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice"><rect width="300" height="400" fill="#101722"/><rect x="90" y="80" width="120" height="120" fill="#fff"/><g fill="#0b0d10"><rect x="102" y="92" width="30" height="30"/><rect x="168" y="92" width="30" height="30"/><rect x="102" y="158" width="30" height="30"/><rect x="146" y="140" width="14" height="14"/><rect x="172" y="166" width="18" height="18"/></g></svg><div class="c"><h3>target QR</h3><p>numerati da 1 a 100, stampabili in A4 dall'app</p></div></a>
+    <a class="card" href="#flusso"><svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice"><rect width="300" height="400" fill="#0a1530"/><g fill="none" stroke="#3EA0FF" stroke-width="2"><path d="M150 70 250 125v110L150 290 50 235V125z"/><path d="M50 125l100 55 100-55M150 180v110" opacity=".5"/></g><g fill="#fff"><path d="M150 40l-8 14h16z"/><path d="M280 180l-14-8v16z"/><path d="M20 180l14-8v16z"/></g></svg><div class="c"><h3>section box</h3><p>ruotabile per allinearsi alle pareti</p></div></a>
+    <a class="card" href="#export"><svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice"><rect width="300" height="400" fill="#1a1d22"/><g id="orthoCard"></g><rect x="40" y="70" width="220" height="200" fill="none" stroke="#fff" stroke-width="3"/></svg><div class="c"><h3>ortofoto in scala</h3><p>TIFF con world file, 5 mm per pixel a 1:50</p></div></a>
+    <a class="card" href="#export"><svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice"><rect width="300" height="400" fill="url(#icg)"/><g transform="translate(0 -26)"><g font-family="Inter" font-size="13" fill="#fff"><text x="40" y="96">MS_ORTOFOTO</text><text x="40" y="122">MS_SEZIONE</text><text x="40" y="148">MS_TARGET</text><text x="40" y="174">MS_QUOTE</text><text x="40" y="200">MS_CATASTO</text><text x="40" y="226">MS_CARTIGLIO</text></g><g fill="#fff"><rect x="236" y="86" width="12" height="12" rx="2"/><rect x="236" y="112" width="12" height="12" rx="2" opacity=".8"/><rect x="236" y="138" width="12" height="12" rx="2" opacity=".6"/><rect x="236" y="164" width="12" height="12" rx="2" opacity=".5"/><rect x="236" y="190" width="12" height="12" rx="2" opacity=".4"/><rect x="236" y="216" width="12" height="12" rx="2" opacity=".3"/></g></g></svg><div class="c"><h3>DXF in metri</h3><p>layer ordinati, ortofoto già inserite</p></div></a>
+  </div>
+</div></section>
+
+<style>
+#bim{background:var(--dark);color:#fff}
+#bim .head p{color:#9aa3af}
+.bimg{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(28px,5vw,72px);align-items:start}
+.iso{position:relative;border-radius:28px;background:radial-gradient(120% 90% at 50% 0%,#14233d,#0b0d10 70%);aspect-ratio:10/8;overflow:hidden}
+.iso svg{position:absolute;inset:0;width:100%;height:100%}
+.iso svg.layer{transition:opacity 1.2s var(--ease),transform 1.4s var(--ease);will-change:opacity,transform}
+.iso[data-v=cloud] #gModel{opacity:0;transform:translateY(14px)}
+.iso[data-v=model] #gCloud{opacity:0}
+.tg{display:flex;width:max-content;max-width:100%;gap:6px;padding:5px;margin:16px auto 0;border-radius:99px;background:rgba(255,255,255,.08)}
+.tg button{min-height:38px;padding:0 16px;border-radius:99px;border:0;background:none;color:#c3cad4;font:500 14px Inter,sans-serif;cursor:pointer;transition:background .5s var(--ease),color .5s}
+.tg button[aria-pressed=true]{background:#fff;color:#0b0d10}
+.ifc{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 0}
+.ifc span{font-size:13px;padding:6px 12px;border-radius:99px;border:1px solid #2b3038;color:#c3cad4}
+.bl{list-style:none;padding:0;margin:0}
+.bl li{display:grid;grid-template-columns:2.4em minmax(0,1fr);gap:8px;padding:16px 0;border-top:1px solid #22262d;color:#b7bfca}
+.bl li b{display:block;color:#fff;font-weight:500;margin-bottom:2px}
+.bl li i{font-style:normal;color:var(--b1);font:300 20px/1.3 "Inter Tight",sans-serif}
+.lim{font-size:13px;color:#7c8594;margin:18px 0 0}
+#bim .tagx{color:var(--b1);border-color:var(--b1)}
+@media(max-width:900px){.bimg{grid-template-columns:1fr}}
+</style>
+<section class="band" id="bim"><div class="wrap">
+  <div class="head"><div><span class="tagx rv">novità · sperimentale</span><h2 class="rv">dal rilievo al BIM,<br>senza ridisegnare.</h2></div><p class="rv">Durante la scansione RoomPlan riconosce muri, aperture, locali e arredi. L'add-on per Blender li trasforma, con Bonsai, in un modello IFC vero, allineato alla nuvola.</p></div>
+  <div class="bimg">
+    <div>
+    <div class="iso" id="iso" data-v="cloud">
+      <svg id="gCloud" class="layer" viewBox="0 0 600 480" role="img" aria-label="la stessa stanza vista come nuvola di punti e come modello IFC con muri, porta, finestra e tavolo"></svg><svg id="gModel" class="layer" viewBox="0 0 600 480" aria-hidden="true"></svg>
+    </div>
+    <div class="tg" role="group" aria-label="cambia vista"><button id="vCloud" aria-pressed="true">nuvola</button><button id="vModel" aria-pressed="false">modello IFC</button></div>
+    </div>
+    <div>
+      <ul class="bl">
+        <li class="rv"><i>1</i><div><b>scansioni con RoomPlan acceso</b>muri, porte, finestre e arredi nascono nello stesso sistema di riferimento della nuvola e prendono la stessa scala dei target.</div></li>
+        <li class="rv"><i>2</i><div><b>importi in Blender con Bonsai</b>l'add-on “Importa MaterScan” crea muri Bonsai veri, con spessore, asse e giunti a L e a T, e li riallinea ai piani della nuvola.</div></li>
+        <li class="rv"><i>3</i><div><b>viste e tavole con un clic</b>piante per piano, quattro prospetti, sezioni A e B e tavole con cartiglio; DXF di piante, sezioni e prospetti con le linee nascoste già tolte.</div></li>
+        <li class="rv"><i>4</i><div><b>esporti l'IFC</b>in IFC2x3 o IFC4, georeferenziato, pulito dalle tavole di lavoro, pensato per l'import in Revit.</div></li>
+      </ul>
+      <div class="rv" style="display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 0"><a class="btn solid" href="/download/materscan_import.zip" download>scarica l'add-on</a><a class="btn" href="/blender">guida all'installazione</a></div>
+      <div class="ifc rv"><span>IfcWall</span><span>IfcDoor</span><span>IfcWindow</span><span>IfcSpace</span><span>IfcFurnishingElement</span></div>
+      <p class="lim rv">Richiede Blender 4.2 o successivo con Bonsai. RoomPlan non misura lo spessore dei muri: si imposta nell'add-on (predefinito 30 cm). Le scansioni unite non portano ancora i dati RoomPlan.</p>
+    </div>
+  </div>
+</div></section>
+
+<style>
+#metodo{background:var(--soft)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px}
+.tabs button{min-height:44px;padding:0 20px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 15px Inter,sans-serif;cursor:pointer;transition:all .5s var(--ease)}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.maps{position:relative}
+.map{display:none}
+.map.on{display:block;animation:mapIn 1s var(--ease)}
+@keyframes mapIn{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+.mapcap{color:var(--mute);max-width:44em;margin:0 0 28px}
+.node{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.node h4{margin:0;font:500 19px/1.2 "Inter Tight",sans-serif;letter-spacing:-.01em}
+.node ul{margin:0;padding:12px 0 0;list-style:none;font-size:14px;color:var(--mute)}
+.node li{padding:6px 0;border-top:1px solid var(--line)}
+.node li:first-child{border:0;padding-top:0}
+.num{display:inline-grid;place-items:center;flex:none;width:28px;height:28px;border-radius:50%;background:var(--grad);color:#fff;font:500 13px Inter,sans-serif}
+.acc{padding:0;transition:border-color .5s,box-shadow .6s var(--ease)}
+.acc:hover{border-color:var(--acc)}
+.acc.open{box-shadow:0 18px 40px -24px rgba(0,80,208,.45)}
+.nh{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:18px;background:none;border:0;color:inherit;text-align:start;cursor:pointer;font:inherit;border-radius:18px}
+.nh h4{flex:1}
+.flow .nh{flex-wrap:wrap;row-gap:10px}.flow .nh h4{order:3;flex:1 0 100%}.flow .pl{margin-inline-start:auto}
+.opt{display:block;margin:3px 0 0}
+.pl{position:relative;flex:none;width:28px;height:28px;border-radius:50%;border:1px solid var(--line);transition:transform .6s var(--ease),background .5s,border-color .5s}
+.pl::before,.pl::after{content:"";position:absolute;left:50%;top:50%;width:10px;height:1.5px;margin:-.75px 0 0 -5px;background:currentColor;transition:transform .6s var(--ease)}
+.pl::after{transform:rotate(90deg)}
+.open .pl{transform:rotate(180deg);background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.open .pl::after{transform:rotate(0)}
+.nb{display:grid;grid-template-rows:0fr;transition:grid-template-rows .7s var(--ease)}
+.nb>div{overflow:hidden;padding:0 18px;opacity:0;transition:opacity .4s,padding .7s var(--ease)}
+.open .nb{grid-template-rows:1fr}
+.open .nb>div{padding:0 18px 18px;opacity:1;transition:opacity .6s .15s,padding .7s var(--ease)}
+.row{padding:10px 0;border-top:1px solid var(--line);font-size:14px}
+.row:first-child{border:0;padding-top:4px}
+.mapbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px 24px;margin-bottom:28px}
+.mapbar .mapcap{margin:0}
+.all{min-height:44px;padding:0 18px;border-radius:99px;border:1px solid var(--line);background:none;color:var(--ink);font:500 14px Inter,sans-serif;cursor:pointer;white-space:nowrap}
+.all:hover{border-color:var(--ink)}
+.opt{font-size:12px;color:var(--acc);font-weight:400}
+/* flow map */
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:28px;align-items:start}
+.flow .node{position:relative}
+.flow .node:not(:last-child)::after{content:"";position:absolute;top:32px;right:-28px;width:28px;height:2px;background:var(--acc);transform:scaleX(0);transform-origin:left;transition:transform .8s var(--ease) .4s}
+.flow .node:not(:last-child)::before{content:"";position:absolute;top:28px;right:-30px;border:5px solid transparent;border-left:7px solid var(--acc);opacity:0;transition:opacity .4s 1.1s}
+.map.on .flow .node::after{transform:scaleX(1)}.map.on .flow .node::before{opacity:1}
+.bus{position:relative;height:56px;margin:0 10%}
+.bus::before{content:"";position:absolute;left:50%;top:0;height:28px;width:2px;background:var(--acc)}
+.bus::after{content:"";position:absolute;left:12.5%;right:12.5%;top:28px;height:2px;background:var(--acc);transform:scaleX(0);transition:transform 1s var(--ease) .6s}
+.map.on .bus::after{transform:scaleX(1)}
+.outs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.out{position:relative;text-align:center}
+.out::before{content:"";position:absolute;left:50%;top:-28px;height:28px;width:2px;background:var(--acc)}
+.out .f{display:inline-block;margin:6px 0;padding:4px 10px;border-radius:99px;background:var(--soft);font-size:13px;color:var(--ink);white-space:nowrap}
+.out .s{display:block;font-size:13px;color:var(--mute)}
+/* tree map */
+.root{max-width:420px;margin:0 auto;text-align:center;background:var(--grad);color:#fff;border:0}
+.root h4{margin:0;font-size:22px}
+.root p{margin:6px 0 0;font-size:14px;opacity:.85}
+.tree .bus{margin:0}
+.tree .bus::after{left:12.5%;right:12.5%}
+.br{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.br>div{position:relative;display:grid;gap:12px;align-content:start}
+.br>div::before{content:"";position:absolute;left:50%;top:-28px;height:28px;width:2px;background:var(--acc)}
+.lbl{font-size:12px;color:var(--acc);margin-bottom:4px;display:block}
+.ok{color:var(--ink)}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-inline-end:6px;vertical-align:1px}
+@media(max-width:1000px){.flow{grid-template-columns:1fr;gap:20px}.flow .nh{flex-wrap:nowrap}.flow .nh h4{order:0;flex:1}.flow .node:not(:last-child)::after{top:auto;bottom:-20px;right:auto;left:30px;width:2px;height:20px;transform:scaleY(0);transform-origin:top}.map.on .flow .node::after{transform:scaleY(1)}.flow .node:not(:last-child)::before{display:none}
+ .bus{height:28px;margin:0}.bus::after{display:none}.bus::before{left:30px}.tree .bus::before{left:50%}
+ .outs,.br{grid-template-columns:1fr;gap:14px;padding-inline-start:0}.out::before,.br>div::before{display:none}.out{text-align:start}.br>div{padding-inline-start:18px;border-inline-start:2px solid var(--acc)}}
+</style>
+<section class="band" id="metodo"><div class="wrap">
+  <div class="head"><h2 class="rv">il metodo,<br>in tre mappe.</h2><p class="rv">Come si organizza un rilievo con MaterScan: l'ordine delle cose, quale uscita scegliere, dove controllare che il dato regga.</p></div>
+  <div class="tabs rv" role="tablist" aria-label="mappe concettuali">
+    <button role="tab" id="t1" aria-controls="m1" aria-selected="true">flusso di lavoro</button>
+    <button role="tab" id="t2" aria-controls="m2" aria-selected="false" tabindex="-1">quale uscita</button>
+    <button role="tab" id="t3" aria-controls="m3" aria-selected="false" tabindex="-1">controlli di qualità</button>
+  </div>
+  <div class="maps rv">
+    <div class="map on" id="m1" role="tabpanel" aria-labelledby="t1"><div class="mapbar"><p class="mapcap">Dalla preparazione in cantiere fino alle quattro strade d'uscita. Tocca un riquadro per aprirlo.</p><button class="all" aria-pressed="false">apri tutto</button></div><div class="flow" id="flowN"></div><div class="bus"></div><div class="outs" id="outsN"></div></div>
+    <div class="map" id="m2" role="tabpanel" aria-labelledby="t2"><div class="mapbar"><p class="mapcap">Parti da cosa devi consegnare: apri il ramo per vedere quale file esportare e dove aprirlo.</p><button class="all" aria-pressed="false">apri tutto</button></div><div class="tree"><div class="node root"><h4>cosa devi consegnare?</h4><p>scegli il ramo, poi l'export</p></div><div class="bus"></div><div class="br" id="br2"></div></div></div>
+    <div class="map" id="m3" role="tabpanel" aria-labelledby="t3"><div class="mapbar"><p class="mapcap">I punti in cui fermarsi e guardare i numeri, prima che un errore arrivi nel disegno. Tocca un riquadro per aprirlo.</p><button class="all" aria-pressed="false">apri tutto</button></div><div class="tree"><div class="node root"><h4>posso fidarmi del dato?</h4><p>quattro momenti di verifica</p></div><div class="bus"></div><div class="br" id="br3"></div></div></div>
+  </div>
+</div></section>
+
+<style>
+.tag{background:var(--dark);color:#fff;text-align:center;overflow:hidden}
+.tag h2{font-size:clamp(56px,13vw,220px);letter-spacing:-.06em;line-height:.95}
+.tag h2 .w{display:inline-block;opacity:.12;transition:opacity 1s var(--ease)}
+.tag h2 .w.on{opacity:1}
+.tag h2 .w:nth-child(2){background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+</style>
+<section class="band tag" aria-label="scan. scale. draw."><h2 id="tagline"><span class="w">scan.</span> <span class="w">scale.</span> <span class="w">draw.</span></h2></section>
+
+<style>
+#export{padding-inline:0}
+#export .wrap{padding:0 max(5vw,16px)}
+.mq{display:flex;overflow:hidden;border-block:1px solid var(--line)}
+.mq .tr{display:flex;flex:none;gap:64px;padding:28px 32px;animation:mq 34s linear infinite;will-change:transform;font:300 clamp(40px,6vw,88px)/1 "Inter Tight",sans-serif;letter-spacing:-.04em;white-space:nowrap}
+.mq .tr span:nth-child(even){color:var(--mute)}
+@keyframes mq{to{transform:translateX(-100%)}}
+.mq:not(.run) .tr{animation-play-state:paused}
+.fmt{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:28px;margin-top:56px}
+.fmt b{display:block;font:500 18px "Inter Tight",sans-serif;margin-bottom:8px}
+.fmt p{margin:0;color:var(--mute);font-size:15px}
+@media(max-width:1000px){.fmt{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.fmt{grid-template-columns:1fr}}
+</style>
+<section class="band" id="export">
+  <div class="wrap"><div class="head"><h2 class="rv">esce pronto<br>per lo studio.</h2><p class="rv">Ogni export porta con sé un file di resoconto: data, dispositivo, numero di punti, fattore di scala, RMS e sistema di riferimento.</p></div></div>
+  <div class="mq" aria-hidden="true"><div class="tr"><span>.pts</span><span>.e57</span><span>.tif + .tfw</span><span>.dxf</span><span>.ifc</span><span>cloudcompare</span><span>autocad</span><span>blender + bonsai</span><span>revit</span></div><div class="tr"><span>.pts</span><span>.e57</span><span>.tif + .tfw</span><span>.dxf</span><span>.ifc</span><span>cloudcompare</span><span>autocad</span><span>blender + bonsai</span><span>revit</span></div></div>
+  <div class="wrap"><div class="fmt">
+    <div class="rv"><b>PTS</b><p>nuvola di punti con colore, pronta per CloudCompare</p></div>
+    <div class="rv"><b>E57</b><p>formato standard con posa della scansione e colori</p></div>
+    <div class="rv"><b>TIFF + TFW</b><p>ortofoto di pianta e prospetti, posizionate da sole in AutoCAD e QGIS</p></div>
+    <div class="rv"><b>DXF</b><p>in metri, con ortofoto a scala 1:1 e layer MS_ già impostati</p></div>
+    <div class="rv"><b>IFC</b><p>dal pacchetto .materscan, tramite l'add-on Blender e Bonsai</p></div>
+  </div></div>
+</section>
+
+<style>
+.prec{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(32px,6vw,96px);align-items:center}
+.prec h2{font-size:clamp(36px,5vw,72px)}
+.prec p{color:var(--mute);margin:0 0 16px;max-width:34em}
+.meter{display:grid;gap:18px;margin-top:8px}
+.meter .r{display:grid;grid-template-columns:7em minmax(0,1fr) 5em;gap:14px;align-items:center;font-size:14px}
+.meter .r span:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.meter .b{height:10px;border-radius:9px;background:var(--line);overflow:hidden}
+.meter .b i{display:block;height:100%;width:0;border-radius:9px;background:var(--grad);transition:width 1.6s var(--ease)}
+.meter.in .b i{width:var(--w)}
+@media(max-width:860px){.prec{grid-template-columns:1fr}}
+</style>
+<section class="band" id="precisione"><div class="wrap prec">
+  <div><h2 class="rv">onesto,<br>prima che preciso.</h2></div>
+  <div>
+    <p class="rv">Il LiDAR di iPhone e iPad ha una precisione tipica di ±1–2 cm su brevi distanze e oltre i 4–5 m dal sensore il dato degrada. Negli ambienti lunghi si accumula deriva: per questo MaterScan corregge con i target e mostra sempre fattore di scala, residui e RMS.</p>
+    <p class="rv">Non sostituisce un laser scanner professionale per i rilievi di alta precisione. La mappa catastale, facoltativa, ha la precisione del catasto, non quella del rilievo.</p>
+    <div class="meter rv" id="meter" aria-label="indicazione qualitativa dell'incertezza in funzione della distanza dal sensore">
+      <div class="r"><span>fino a 2 m</span><div class="b"><i style="--w:18%"></i></div><span>±1 cm</span></div>
+      <div class="r"><span>2 – 4 m</span><div class="b"><i style="--w:38%"></i></div><span>±2 cm</span></div>
+      <div class="r"><span>oltre 5 m</span><div class="b"><i style="--w:86%"></i></div><span>scartati</span></div>
+    </div>
+  </div>
+</div></section>
+
+<style>
+#download{background:var(--soft)}
+.dls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.dl{position:relative;display:flex;flex-direction:column;gap:14px;padding:28px;border-radius:24px;background:var(--card);border:1px solid var(--line);overflow:hidden;transition:transform .8s var(--ease),box-shadow .8s var(--ease),border-color .5s}
+.dl:hover{transform:translateY(-6px);box-shadow:0 30px 60px -36px rgba(0,80,208,.45);border-color:var(--acc)}
+.dl .ic{width:56px;height:56px;border-radius:16px;background:var(--grad);display:grid;place-items:center}
+.dl .ic svg{width:30px;height:30px}
+.dl h3{font-size:30px}
+.dl p{margin:0;color:var(--mute);font-size:15px}
+.dl .meta{font-size:13px;color:var(--mute);margin-top:auto;padding-top:8px;border-top:1px solid var(--line)}
+.dl .acts{display:flex;flex-wrap:wrap;gap:8px}
+.dl .btn{min-height:44px;padding:0 18px;font-size:14px}
+@media(max-width:1000px){.dls{grid-template-columns:1fr}}
+</style>
+<section class="band" id="download"><div class="wrap">
+  <div class="head"><h2 class="rv">tutto quello<br>che serve, gratis.</h2><p class="rv">L'add-on per Blender, i target da stampare e MaterScan Desk per lavorare i rilievi sul computer.</p></div>
+  <div class="dls">
+    <div class="dl rv">
+      <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9" opacity=".7"/></svg></div>
+      <h3>add-on Blender</h3>
+      <p>Importa il pacchetto .materscan e crea con Bonsai il modello IFC: muri, aperture, locali, viste, tavole e DXF.</p>
+      <div class="acts"><a class="btn solid" href="/download/materscan_import.zip" download>scarica .zip</a><a class="btn" href="/blender">guida</a></div>
+      <div class="meta">versione <span data-ms-ver>0.6.5</span> · <span data-ms-size>63 KB</span> · Blender 4.2 o successivo con Bonsai</div>
+    </div>
+    <div class="dl rv">
+      <div class="ic"><svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M6 6h2v2H6zM16 6h2v2h-2zM6 16h2v2H6zM14 14h2v2h-2zM18 14h2v2h-2zM16 16h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z"/></svg></div>
+      <h3>target QR</h3>
+      <p>I 100 target numerati da T001 a T100, uno per foglio. Stampali al 100%: la barra di controllo deve misurare 10 cm.</p>
+      <div class="acts"><a class="btn solid" href="/download/MaterScan-Target-QR-A4.pdf" download>scarica A4</a><a class="btn" href="/download/MaterScan-Target-QR-A3.pdf" download>A3</a></div>
+      <div class="meta">PDF · 100 pagine · circa 210 KB · gli stessi che genera l'app</div>
+    </div>
+    <div class="dl rv">
+      <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div>
+      <h3>MaterScan Desk</h3>
+      <p>Apri sul computer il pacchetto esportato dall'iPhone: vista 3D, section box, ortofoto TIFF, DXF e PTS. Funziona offline: i file restano sul tuo computer.</p>
+      <div class="acts"><a class="btn solid" href="/desk/" target="_blank" rel="noopener">apri nel browser</a><a class="btn" href="/download/MaterScan-Desk.zip" download>scarica</a></div>
+      <div class="meta">un solo file HTML · 39 KB · Chrome, Safari, Edge, Firefox</div>
+    </div>
+  </div>
+</div></section>
+
+<style>
+#contatti{background:var(--dark);color:#fff}
+.ct{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(32px,6vw,96px)}
+.ct h2{font-size:clamp(44px,7vw,104px)}
+.ct .sub{color:#9aa3af;margin-top:24px;max-width:26em}
+form{display:grid;gap:22px}
+label{display:grid;gap:6px;font-size:13px;color:#9aa3af}
+input,textarea{font:16px Inter,sans-serif;color:#fff;background:none;border:0;border-bottom:1px solid #2b3038;padding:10px 0;min-height:44px;transition:border-color .4s}
+input:focus,textarea:focus{outline:0;border-color:var(--b1)}
+textarea{resize:vertical;min-height:90px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{display:block}
+.chips input{position:absolute;opacity:0;pointer-events:none}
+.chips span{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border:1px solid #2b3038;border-radius:99px;color:#d5dae1;cursor:pointer;transition:all .4s var(--ease)}
+.chips input:checked+span{background:#fff;color:#0b0d10;border-color:#fff}
+.chips input:focus-visible+span{outline:2px solid var(--b1);outline-offset:2px}
+.note{font-size:13px;color:#7c8594;margin:0}
+#thanks{display:none}
+.mailto{margin-top:36px;color:#9aa3af;font-size:15px}
+.ml{color:#fff;font:300 clamp(24px,3vw,36px)/1.3 "Inter Tight",sans-serif;letter-spacing:-.02em;background:linear-gradient(currentColor,currentColor) 0 100%/0 1px no-repeat;transition:background-size .7s var(--ease);overflow-wrap:anywhere}
+.ml:hover,.ml:focus-visible{background-size:100% 1px}
+#thanks .ml{font:inherit;color:#fff;text-decoration:underline}
+#thanks h3{font-size:40px;margin-bottom:12px}
+@media(max-width:860px){.ct{grid-template-columns:1fr}}
+</style>
+<section class="band" id="contatti"><div class="wrap ct">
+  <div><h2 class="rv"><span class="ln"><span>il prossimo</span></span><span class="ln"><span>rilievo,</span></span><span class="ln"><span>più leggero.</span></span></h2><p class="sub rv">MaterScan è in beta. Lascia i tuoi dati per provarlo sul tuo iPhone o iPad Pro e ricevere l'avviso quando arriva sull'App Store.</p><p class="mailto rv">oppure scrivici a<br><a class="ml" href="mailto:info@materscan.com">info@materscan.com</a></p></div>
+  <div>
+    <form id="f" class="rv" novalidate>
+      <label>nome e cognome<input name="n" id="fn" autocomplete="name" required></label>
+      <label>email<input name="e" id="fe" type="email" autocomplete="email" required></label>
+      <label>studio o azienda<input name="s" id="fs" autocomplete="organization"></label>
+      <div><div class="note" style="margin-bottom:10px">dispositivo con LiDAR</div><div class="chips"><label><input type="radio" name="d" value="iphone" checked><span>iPhone Pro</span></label><label><input type="radio" name="d" value="ipad"><span>iPad Pro</span></label><label><input type="radio" name="d" value="both"><span>entrambi</span></label></div></div>
+      <div><div class="note" style="margin-bottom:10px">ti interessa anche</div><div class="chips"><label><input type="checkbox" name="i" value="bim"><span>modello IFC con Blender</span></label><label><input type="checkbox" name="i" value="desk"><span>MaterScan Desk</span></label></div></div>
+      <label>messaggio<textarea name="m" id="fm" placeholder="che tipo di rilievi fai?"></textarea></label>
+      <p class="note" id="err" role="alert"></p>
+      <div><button class="btn solid" type="submit">invia richiesta</button></div>
+      <p class="note">Inviando si apre la tua app di posta con il messaggio già pronto per <a href="mailto:info@materscan.com">info@materscan.com</a>.</p>
+    </form>
+    <div id="thanks" role="status"><h3>grazie.</h3><p style="color:#9aa3af">Se la tua app di posta non si è aperta, scrivici direttamente a <a class="ml" href="mailto:info@materscan.com">info@materscan.com</a>.</p></div>
+  </div>
+</div></section>
+
+<style>
+footer{background:var(--dark);color:#9aa3af;padding:0 max(5vw,16px) 32px;font-size:14px}
+footer .wrap{border-top:1px solid #22262d;padding-top:32px;display:flex;flex-wrap:wrap;gap:20px 40px;justify-content:space-between}
+footer a:hover{color:#fff}
+footer .big{display:flex;align-items:center;gap:clamp(12px,2vw,28px);font:300 clamp(48px,13vw,190px)/.9 "Inter Tight",sans-serif;letter-spacing:-.06em;color:#fff;padding:48px 0 24px;max-width:1240px;margin:0 auto}
+footer .big svg{width:.8em;height:.8em;flex:none}
+</style>
+<footer>
+  <div class="big"><svg aria-hidden="true"><use href="#icon"/></svg>materscan</div>
+  <div class="wrap"><span>© MaterScan 2026 · materscan.com</span><a href="mailto:info@materscan.com">info@materscan.com</a><a href="#download">download</a><a href="/blender">add-on Blender</a><span>richiede iPhone o iPad con sensore LiDAR</span><span>scan. scale. draw.</span></div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+<script>
+{
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// concept maps data
+const stages=[
+ {t:'prepara',c:['stampa i target A4 dall\'app','almeno 2 target su pareti diverse','3 o più se unirai più scansioni','misura a mano una distanza tra due target']},
+ {t:'scansiona',c:['muoviti piano, a 1–4 m dalle superfici','inquadra ogni target finché non è letto','segui i colori e ripassa le zone scarse','RoomPlan acceso se ti serve il modello IFC']},
+ {t:'ottimizza',c:['fusione dei punti e rimozione degli isolati','correzione della deriva','scala sulla distanza reale','leggi fattore, residui e RMS']},
+ {t:'unisci',o:1,c:['scansioni agganciate a catena','servono target comuni tra le scansioni','verde: verificata, arancio: da controllare','rosso: rifai o aggiungi un target']},
+ {t:'esporta',c:['una cartella per lavoro','resoconto con scala e RMS','georeferenza e catasto facoltativi']}];
+const outs=[
+ {t:'disegno 2D',f:'DXF + TIFF/TFW',s:'AutoCAD, QGIS'},
+ {t:'nuvola',f:'PTS · E57',s:'CloudCompare'},
+ {t:'modello BIM',f:'.materscan → IFC',s:'Blender + Bonsai, Revit'},
+ {t:'al computer',f:'.materscan',s:'MaterScan Desk'}];
+const br2=[
+ {t:'piante, prospetti, sezioni da ridisegnare',n:[['export','DXF con ortofoto in scala'],['si apre in','AutoCAD, già in metri sui layer MS_'],['attenzione','scegli la scala dell\'ortofoto prima: 1:50 = 5 mm per pixel']]},
+ {t:'misure e verifiche sulla nuvola',n:[['export','PTS o E57'],['si apre in','CloudCompare'],['attenzione','esporta la versione ottimizzata, non il grezzo']]},
+ {t:'modello BIM e progetto',n:[['export','pacchetto .materscan con RoomPlan'],['si apre in','Blender + Bonsai, poi IFC verso Revit'],['attenzione','imposta lo spessore dei muri nell\'add-on']]},
+ {t:'inquadramento sul territorio',n:[['export','georeferenza RDN2008 / UTM 32N e catasto'],['si apre in','DXF, layer MS_CATASTO sotto la pianta'],['attenzione','il catasto è indicativo, non è il rilievo']]}];
+const br3=[
+ {t:'in cantiere',n:[['guarda','numero dei target letti'],['guarda','avviso “troppo veloce” mai comparso'],['guarda','zone scarse ripassate, superfici entro 4–5 m']]},
+ {t:'dopo l\'ottimizzazione',n:[['guarda','fattore di scala: se è lontano da 1, ricontrolla target e distanza'],['guarda','residui e RMS sui target']]},
+ {t:'dopo l\'unione',n:[['verde','verificata: 3 o più target entro 2 cm'],['arancio','2 target: allineata ma senza verifica'],['rosso','scarto alto o scansione non agganciata']]},
+ {t:'in studio',n:[['confronta','una quota presa a mano con quella del disegno'],['ricorda','±1–2 cm a breve distanza, deriva negli ambienti lunghi']]}];
+const dotC={verde:'#2fb36b',arancio:'#f0a030',rosso:'#e5484d'};
+let nid=0;
+const acc=(head,body)=>{const id='nb'+(++nid);return `<div class="node acc"><button class="nh" aria-expanded="false" aria-controls="${id}">${head}<i class="pl" aria-hidden="true"></i></button><div class="nb" id="${id}"><div>${body}</div></div></div>`};
+$('#flowN').innerHTML=stages.map((s,i)=>acc(`<span class="num">${i+1}</span><h4>${esc(s.t)}${s.o?'<span class="opt">se serve</span>':''}</h4>`,`<ul>${s.c.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`)).join('');
+$('#outsN').innerHTML=outs.map(o=>`<div class="node out"><h4>${esc(o.t)}</h4><span class="f">${esc(o.f)}</span><span class="s">${esc(o.s)}</span></div>`).join('');
+const tree=d=>d.map(b=>`<div>${acc(`<h4>${esc(b.t)}</h4>`,b.n.map(([l,v])=>`<div class="row"><span class="lbl">${dotC[l]?`<span class="dot" style="background:${dotC[l]}"></span>`:''}${esc(l)}</span><span class="ok">${esc(v)}</span></div>`).join(''))}</div>`).join('');
+$('#br2').innerHTML=tree(br2);$('#br3').innerHTML=tree(br3);
+const setOpen=(n,on)=>{n.classList.toggle('open',on);n.querySelector('.nh').setAttribute('aria-expanded',on)};
+$$('.acc').forEach(n=>n.querySelector('.nh').addEventListener('click',()=>{setOpen(n,!n.classList.contains('open'));const m=n.closest('.map'),b=m.querySelector('.all'),all=[...m.querySelectorAll('.acc')].every(x=>x.classList.contains('open'));b.textContent=all?'chiudi tutto':'apri tutto';b.setAttribute('aria-pressed',all)}));
+$$('.all').forEach(b=>b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true';b.closest('.map').querySelectorAll('.acc').forEach((n,i)=>setTimeout(()=>setOpen(n,on),RM?0:i*70));b.textContent=on?'chiudi tutto':'apri tutto';b.setAttribute('aria-pressed',on)}));
+
+// tabs
+const tabs=$$('[role=tab]');
+function sel(t){tabs.forEach(b=>{const on=b===t;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;$('#'+b.getAttribute('aria-controls')).classList.toggle('on',on)})}
+tabs.forEach((t,i)=>{t.addEventListener('click',()=>sel(t));t.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const n=tabs[(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length];sel(n);n.focus()}})});
+
+// smooth scroll
+let lenis=null;
+try{if(!RM&&window.Lenis){lenis=new Lenis({lerp:.09,wheelMultiplier:1,smoothWheel:true,syncTouch:false});const raf=t=>{lenis.raf(t);requestAnimationFrame(raf)};requestAnimationFrame(raf)}}catch(e){lenis=null}
+const menu=$('#menu'),mo=$('#mOpen');
+function closeMenu(){menu.classList.remove('open');mo.setAttribute('aria-expanded','false')}
+$$('a[href^="#"]').forEach(a=>a.addEventListener('click',e=>{const id=a.getAttribute('href');const t=id.length>1?$(id):null;if(!t&&id!=='#top')return;e.preventDefault();closeMenu();if(lenis)lenis.scrollTo(t||0,{duration:1.4,easing:x=>1-Math.pow(1-x,4)});else(t||document.body).scrollIntoView({behavior:RM?'auto':'smooth'})}));
+mo.addEventListener('click',()=>{menu.classList.add('open');mo.setAttribute('aria-expanded','true')});
+$('#mClose').addEventListener('click',closeMenu);
+addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
+const hd=$('#hd');let lastY=0,hdHide=false,hdSolid=false,tick=false;
+function onScroll(){const y=scrollY;
+  const hide=y>200&&y>lastY+2?true:(y<lastY-2?false:hdHide),solid=y>innerHeight*.8;
+  if(hide!==hdHide){hdHide=hide;hd.classList.toggle('hide',hide)}
+  if(solid!==hdSolid){hdSolid=solid;hd.classList.toggle('solid',solid)}
+  lastY=y;tick=false}
+addEventListener('scroll',()=>{if(!tick){tick=true;requestAnimationFrame(onScroll)}},{passive:true});
+
+// reveals
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.15,rootMargin:'0px 0px -6% 0px'});
+$$('.rv,.card,.vis,#contatti h2,#meter').forEach(el=>io.observe(el));
+const mq=$('.mq');new IntersectionObserver(es=>mq.classList.toggle('run',es[0].isIntersecting)).observe(mq);
+const words=$$('#tagline .w');
+const tagIO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)words.forEach((w,i)=>setTimeout(()=>w.classList.add('on'),RM?0:i*350))}),{threshold:.5});
+tagIO.observe($('#tagline'));
+
+// decorative textures
+const R=Math.random;
+function dots(g,n,x0,y0,w,h,col,r){let s='';for(let i=0;i<n;i++)s+=`<circle cx="${(x0+R()*w).toFixed(1)}" cy="${(y0+R()*h).toFixed(1)}" r="${r}" fill="${col}" opacity="${(.25+R()*.6).toFixed(2)}"/>`;g.innerHTML=s}
+dots($('#dots0'),260,214,140,172,400,'#3EA0FF',1.3);
+(()=>{let s='';for(let i=0;i<900;i++){const x=80+R()*440;const y=R()<.5?440-(x-80)*.4+(R()-.5)*16:200+R()*260;s+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.2" fill="#fff" opacity="${(.15+R()*.5).toFixed(2)}"/>`}$('#dots1').innerHTML=s})();
+function ortho(g,x0,y0,w,h,n,dark){let s='';for(let i=0;i<n;i++){const v=dark?40+R()*90|0:150+R()*80|0;s+=`<rect x="${(x0+R()*w).toFixed(1)}" y="${(y0+R()*h).toFixed(1)}" width="3" height="3" fill="rgb(${v},${v},${v+6})"/>`}g.innerHTML=s}
+ortho($('#ortho'),120,140,360,300,1400,false);
+ortho($('#orthoCard'),40,70,220,200,900,true);
+
+// BIM isometric: same room as cloud and as IFC boxes
+(()=>{const S=46,OX=290,OY=182;
+ const P=(x,y,z)=>[OX+(x-y)*.866*S,OY+(x+y)*.5*S-z*S];
+ const pt=a=>a.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ');
+ const T=.3,H=2.7,C=1.05;
+ const boxes=[
+  [-T,-T,1.2,0,0,H,'w'],[1.2,-T,2,0,2.1,H,'w'],[2,-T,5+T,0,0,H,'w'],
+  [-T,0,0,1.5,0,H,'w'],[-T,1.5,0,2.8,0,.9,'w'],[-T,1.5,0,2.8,2.2,H,'w'],[-T,2.8,0,4+T,0,H,'w'],
+  [5,0,5+T,4,0,C,'c'],[-T,4,5+T,4+T,0,C,'c'],
+  [2.2,1.6,3.6,2.5,0,.75,'f']];
+ const col={w:['#ffffff','#c9d6ea','#8fa6c9'],c:['#3EA0FF','#bcd2f0','#7d97c0'],f:['#3EA0FF','#2a78d8','#0050D0']};
+ boxes.sort((a,b)=>(a[0]+a[1]+a[2]+a[3])-(b[0]+b[1]+b[2]+b[3])||a[4]-b[4]);
+ let m=`<polygon points="${pt([P(0,0,0),P(5,0,0),P(5,4,0),P(0,4,0)])}" fill="#16243a" stroke="#2c4366"/>`;
+ m+=`<polygon points="${pt([P(1.2,-T*.5,0),P(2,-T*.5,0),P(2,-T*.5,2.1),P(1.2,-T*.5,2.1)])}" fill="#0050D0" opacity=".55"/>`;
+ m+=`<polygon points="${pt([P(-T*.5,1.5,.9),P(-T*.5,2.8,.9),P(-T*.5,2.8,2.2),P(-T*.5,1.5,2.2)])}" fill="#3EA0FF" opacity=".35"/>`;
+ for(const[x0,y0,x1,y1,z0,z1,k]of boxes){const c=col[k];
+  m+=`<polygon points="${pt([P(x0,y1,z0),P(x1,y1,z0),P(x1,y1,z1),P(x0,y1,z1)])}" fill="${c[1]}"/>`;
+  m+=`<polygon points="${pt([P(x1,y0,z0),P(x1,y1,z0),P(x1,y1,z1),P(x1,y0,z1)])}" fill="${c[2]}"/>`;
+  m+=`<polygon points="${pt([P(x0,y0,z1),P(x1,y0,z1),P(x1,y1,z1),P(x0,y1,z1)])}" fill="${c[0]}"/>`}
+ $('#gModel').innerHTML=m;
+ let c='';const add=(x,y,z,a)=>{const[p,q]=P(x,y,z);c+=`<rect x="${p.toFixed(1)}" y="${q.toFixed(1)}" width="1.6" height="1.6" fill="#3EA0FF" opacity="${a}"/>`};
+ for(let i=0;i<1300;i++)add(R()*5,R()*4,0,(.2+R()*.35).toFixed(2));
+ for(let i=0;i<1100;i++){const x=R()*5,z=R()*H;if(x>1.2&&x<2&&z<2.1)continue;add(x,0,z,(.35+R()*.5).toFixed(2))}
+ for(let i=0;i<900;i++){const y=R()*4,z=R()*H;if(y>1.5&&y<2.8&&z>.9&&z<2.2)continue;add(0,y,z,(.35+R()*.5).toFixed(2))}
+ for(let i=0;i<300;i++)add(5,R()*4,R()*C,(.3+R()*.4).toFixed(2));
+ for(let i=0;i<300;i++)add(R()*5,4,R()*C,(.3+R()*.4).toFixed(2));
+ for(let i=0;i<420;i++)add(2.2+R()*1.4,1.6+R()*.9,.75,(.5+R()*.5).toFixed(2));
+ $('#gCloud').innerHTML=c;
+ const iso=$('#iso'),bC=$('#vCloud'),bM=$('#vModel');let auto=!RM,v='cloud';
+ const set=x=>{v=x;iso.dataset.v=x;bC.setAttribute('aria-pressed',x==='cloud');bM.setAttribute('aria-pressed',x==='model')};
+ if(RM)set('model');
+ bC.addEventListener('click',()=>{auto=false;set('cloud')});bM.addEventListener('click',()=>{auto=false;set('model')});
+ let isoOn=false;new IntersectionObserver(es=>{isoOn=es[0].isIntersecting}).observe(iso);
+ setInterval(()=>{if(auto&&isoOn&&!document.hidden)set(v==='cloud'?'model':'cloud')},3600);
+})();
+
+// form
+$('#f').addEventListener('submit',e=>{e.preventDefault();const n=$('#fn').value.trim(),m=$('#fe').value.trim(),err=$('#err');
+  if(!n){err.textContent='Inserisci nome e cognome.';$('#fn').focus();return}
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m)){err.textContent='Controlla l\'indirizzo email.';$('#fe').focus();return}
+  err.textContent='';
+  const d=document.querySelector('input[name=d]:checked')?.parentElement.textContent.trim()||'',ints=[...document.querySelectorAll('input[name=i]:checked')].map(i=>i.parentElement.textContent.trim()).join(', ');
+  const body=`Nome: ${n}\nEmail: ${m}\nStudio: ${$('#fs').value.trim()}\nDispositivo: ${d}${ints?`\nMi interessa anche: ${ints}`:''}\n\n${$('#fm').value.trim()}`;
+  location.href='mailto:info@materscan.com?subject='+encodeURIComponent('Richiesta beta MaterScan – '+n)+'&body='+encodeURIComponent(body);
+  $('#f').style.display='none';$('#thanks').style.display='block'});
+
+// hero point cloud
+const cv=$('#cloud'),cx=cv.getContext('2d'),PT=[];
+(function room(){const W=6,D=4.4,H=2.8,j=()=>(R()-.5)*.014;
+  const add=(x,y,z,k)=>PT.push({x:x+j(),y:y+j(),z:z+j(),k});
+  for(let i=0;i<4200;i++)add(R()*W-W/2,R()*D-D/2,0,0);
+  for(let i=0;i<3200;i++){const x=R()*W-W/2,z=R()*H;if(x>-1.7&&x<.1&&z>.9&&z<2.2)continue;add(x,D/2,z,1)}
+  for(let i=0;i<2400;i++){const y=R()*D-D/2,z=R()*H;if(y>.2&&y<1.1&&z<2.1)continue;add(-W/2,y,z,1)}
+  for(let i=0;i<1800;i++)add(W/2,R()*D-D/2,R()*H,1);
+  for(let i=0;i<900;i++)add(.6+R()*1.6,-.7+R()*.9,.75,2);
+  for(const[lx,ly]of[[.65,-.65],[2.15,-.65],[.65,.15],[2.15,.15]])for(let i=0;i<60;i++)add(lx,ly,R()*.75,2);
+  for(let i=0;i<500;i++){const a=R()*6.283;add(-1.9+Math.cos(a)*.35*R(),-1+Math.sin(a)*.35*R(),.45,2)}
+  for(const t of[[-.8,2.19,1.4,0],[2.99,-1,1.4,1],[-2.99,-1.2,1.3,1]])for(let i=0;i<90;i++)add(t[0]+(t[3]?0:(R()-.5)*.25),t[1]+(t[3]?(R()-.5)*.25:0),t[2]+(R()-.5)*.3,3);
+  PT.forEach(p=>{p.s=(Math.atan2(p.y,p.x)+Math.PI)/(2*Math.PI)*.85+R()*.15});
+})();
+let w=0,h=0;
+function size(){const dpr=Math.min(devicePixelRatio||1,2);w=cv.clientWidth;h=cv.clientHeight;cv.width=w*dpr;cv.height=h*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}
+const ro=new ResizeObserver(size);ro.observe(cv);size();
+let yaw=-.6,pitch=.62,tY=yaw,tP=pitch,drag=null,start=null,scan=RM?1:0,visible=true,hold=!RM;
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,yaw:tY,pitch:tP};cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{if(!drag)return;tY=drag.yaw+(e.clientX-drag.x)*.006;tP=Math.max(.15,Math.min(1.35,drag.pitch+(e.clientY-drag.y)*.004))});
+const up=()=>{drag=null;cv.style.cursor='grab'};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+const vIO=new IntersectionObserver(es=>{visible=es[0].isIntersecting});vIO.observe(cv);
+const COL=['rgb(154,176,210)','rgb(220,228,240)','rgb(62,160,255)','rgb(255,255,255)'],FRESH='rgb(62,160,255)';
+// points grouped by colour and by one of 8 alpha steps: one fill per group instead of one style change per point
+const NB=8,buckets=Array.from({length:5*NB},()=>[]);
+let lastN=-1,moving=false,idleFrames=0;
+function frame(t){requestAnimationFrame(frame);if(!visible||!w)return;
+  if(start===null)start=t;
+  if(!RM){scan=hold?0:Math.min(1,(t-start)/3600);if(!drag)tY+=.0009}
+  yaw+=(tY-yaw)*.08;pitch+=(tP-pitch)*.08;
+  cx.fillStyle='#0b0d10';cx.fillRect(0,0,w,h);
+  const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  const f=Math.min(w,h*1.5)*.95,ox=w*(w>760?.62:.5),oy=h*(w>760?.42:.36),dist=9;
+  for(const b of buckets)b.length=0;
+  let n=0;
+  for(const p of PT){if(p.s>scan)continue;n++;
+    const x=p.x*cy-p.y*sy,y0=p.x*sy+p.y*cy,z=p.z-1.2;
+    const y=y0*cp-z*sp,zz=y0*sp+z*cp,d=dist-y;if(d<1)continue;
+    const fresh=scan<1&&scan-p.s<.04,a=fresh?1:Math.max(.12,Math.min(.85,1.35-d/12));
+    const g=(fresh?4:p.k)*NB+Math.min(NB-1,Math.floor(a*NB));
+    buckets[g].push(ox+x*f/d,oy-zz*f/d)}
+  for(let g=0;g<buckets.length;g++){const b=buckets[g];if(!b.length)continue;
+    const k=Math.floor(g/NB),r=k===3?2.2:1.25;
+    cx.globalAlpha=((g%NB)+.5)/NB;cx.fillStyle=k===4?FRESH:COL[k];
+    cx.beginPath();for(let i=0;i<b.length;i+=2)cx.rect(b[i],b[i+1],r,r);cx.fill()}
+  cx.globalAlpha=1;
+  if(n!==lastN){lastN=n;hudN.textContent=n.toLocaleString('it-IT')}
+}
+const hudN=$('#hudN');
+requestAnimationFrame(frame);
+
+// preloader
+const pre=$('#pre'),pn=$('#preN'),pb=$('#preB');
+function heroIn(){$('#heroCopy').classList.add('in');setTimeout(()=>$('#heroSub').classList.add('in'),350)}
+if(RM){pre.remove();heroIn()}else{
+  const t0=performance.now(),dur=1700;
+  (function tick(now){const k=Math.min(1,Math.max(0,(now-t0)/dur)),e=1-Math.pow(1-k,3);pn.textContent=Math.round(e*100);pb.style.width=e*100+'%';
+    if(k<1)requestAnimationFrame(tick);else{pre.classList.add('go');hold=false;start=null;setTimeout(heroIn,350);setTimeout(()=>pre.remove(),1300)}})(t0);
+}
+}
+</script>
+<script>
+// MaterScan: versione, peso e storico dall'ultima release su GitHub (i download puntano lì tramite _redirects)
+(async()=>{try{
+  const r=await fetch('https://api.github.com/repos/materscan/materscan-import/releases?per_page=30');if(!r.ok)return;
+  const rs=(await r.json()).filter(x=>!x.draft&&!x.prerelease);if(!rs.length)return;
+  const v=rs[0].tag_name.replace(/^v/,''),a=rs[0].assets.find(x=>x.name==='materscan_import.zip');
+  document.querySelectorAll('[data-ms-ver]').forEach(e=>e.textContent=v);
+  if(a)document.querySelectorAll('[data-ms-size]').forEach(e=>e.textContent=Math.round(a.size/1024)+' KB');
+  const ul=document.querySelector('[data-ms-versions]');if(!ul)return;
+  const have=new Set([...ul.querySelectorAll('li>b')].map(b=>b.textContent.trim()));
+  const first=ul.firstElementChild;
+  for(const x of rs.slice().reverse()){const ver=x.tag_name.replace(/^v/,'');if(have.has(ver))continue;
+    const line=((x.body||'').split('\n').find(l=>l.startsWith('- '))||'').slice(2).replace(/\*\*|`/g,'');
+    const li=document.createElement('li'),b=document.createElement('b');b.textContent=ver;li.append(b,document.createTextNode(line));
+    ul.insertBefore(li,ul.firstElementChild);have.add(ver)}
+}catch(e){}})();
+</script>
+</body>
+</html>

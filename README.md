@@ -44,3 +44,6 @@ Add-on sperimentale. RoomPlan non misura lo spessore dei muri (si imposta all'im
 
 ## Licenza
 GPL-3.0-or-later, come richiesto per le estensioni di Blender.
+
+## Sito materscan.com
+La cartella `site/` è il sito. A ogni modifica su `main` il workflow "Sito materscan.com" lo pubblica sul progetto Cloudflare Pages `materscan` (segreti del repository: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`). Versione, peso e storico dell'add-on le pagine li leggono dall'ultima release di GitHub, e `site/_redirects` manda i download e `blender/index.json` all'ultima release: per una nuova versione dell'add-on il sito non va ripubblicato.

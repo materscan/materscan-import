@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Add-on Blender – MaterScan</title>
+<meta name="description" content="Scarica l'add-on Importa MaterScan per Blender e Bonsai: dal rilievo LiDAR al modello IFC con viste, tavole e DXF. Guida all'installazione.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0b0d10">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: same as the home page – quiet, precise; this page is a manual
+   IDEA: an installation sheet: numbered steps on the left, the thing you click on the right
+   PICTURE: the hero shows the same room as point cloud turning into IFC walls (static drawing)
+   COLOUR and TYPE: near-black, white, icon gradient #3EA0FF → #0050D0; Inter Tight + Inter
+   LAYOUT: hero with download, requirements, steps, panel commands, updates, versions, limits, footer */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0d10);--ink:light-dark(#0b0d10,#eef0f3);--mute:light-dark(#5d6470,#9aa3af);--line:light-dark(#e4e6ea,#262b33);--soft:light-dark(#f3f5f8,#12151a);--card:light-dark(#ffffff,#181c22);--acc:light-dark(#0050D0,#3EA0FF);--dark:#0b0d10;--b1:#3EA0FF;--grad:linear-gradient(135deg,#3EA0FF,#0050D0);--ease:cubic-bezier(.22,1,.36,1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:300;letter-spacing:-.03em;line-height:1.05;margin:0;text-wrap:balance}
+a{color:inherit}
+.band{padding:clamp(56px,8vw,120px) max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+.btn{display:inline-flex;align-items:center;gap:.6em;min-height:48px;padding:0 24px;border-radius:999px;border:1px solid currentColor;font:500 15px Inter,sans-serif;text-decoration:none;background:none;color:inherit;cursor:pointer;transition:background .5s var(--ease),color .5s var(--ease),opacity .5s}
+.btn:hover{background:var(--ink);color:var(--bg)}
+.btn.solid{background:var(--grad);border:0;color:#fff}.btn.solid:hover{opacity:.85}
+:focus-visible{outline:2px solid var(--b1);outline-offset:3px}
+.rv{opacity:0;transform:translateY(32px);transition:opacity 1.1s var(--ease),transform 1.1s var(--ease)}.rv.in{opacity:1;transform:none}
+code,kbd{font:500 .92em ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:1px 6px;overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="icg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3EA0FF"/><stop offset="1" stop-color="#0050D0"/></linearGradient><symbol id="icon" viewBox="0 0 1024 1024"><rect width="1024" height="1024" rx="230" fill="url(#icg)"/><g fill="none" stroke="#fff" stroke-width="44" stroke-linejoin="round" stroke-linecap="round"><path d="M512 208 800 368v288L512 816 224 656V368z"/><path d="M224 368l288 160 288-160M512 528v288" opacity=".7"/></g><g fill="#fff"><circle cx="352" cy="480" r="26"/><circle cx="416" cy="592" r="26"/><circle cx="656" cy="496" r="26"/><circle cx="608" cy="640" r="26"/><circle cx="512" cy="352" r="26"/></g></symbol></defs></svg>
+
+<style>
+header{position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px max(5vw,16px);background:rgba(11,13,16,.85);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#fff}
+.logo{display:flex;align-items:center;gap:10px;font:500 17px "Inter Tight",sans-serif;text-decoration:none}
+.logo svg{width:30px;height:30px}
+header nav{display:flex;gap:22px;font-size:14px}
+header nav a{text-decoration:none;opacity:.85}header nav a:hover{opacity:1}
+@media(max-width:560px){header nav a:not(:last-child){display:none}}
+</style>
+<header><a class="logo" href="/"><svg aria-hidden="true"><use href="#icon"/></svg>materscan</a><nav><a href="/">home</a><a href="/#download">download</a><a href="#guida">guida</a><a href="mailto:info@materscan.com">info@materscan.com</a></nav></header>
+
+<style>
+.hero{background:var(--dark);color:#fff;padding-top:clamp(48px,7vw,96px)}
+.hg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,64px);align-items:center}
+.tag{display:inline-block;font-size:13px;padding:4px 12px;border-radius:99px;border:1px solid var(--b1);color:var(--b1);margin-bottom:18px}
+.hero h1{font-size:clamp(40px,6vw,84px)}
+.hero p{color:#b7bfca;max-width:30em;margin:20px 0 28px}
+.hero .acts{display:flex;flex-wrap:wrap;gap:12px}
+.hero .meta{font-size:13px;color:#7c8594;margin-top:18px}
+.pic{border-radius:28px;background:radial-gradient(120% 90% at 50% 0%,#14233d,#0b0d10 70%);aspect-ratio:10/8;position:relative;overflow:hidden}
+.pic svg{position:absolute;inset:0;width:100%;height:100%}
+@media(max-width:860px){.hg{grid-template-columns:1fr}}
+</style>
+<section class="band hero"><div class="wrap hg">
+  <div>
+    <span class="tag rv">add-on gratuito · sperimentale</span>
+    <h1 class="rv">dal rilievo al modello IFC, dentro Blender.</h1>
+    <p class="rv">“Importa MaterScan” legge il pacchetto esportato dall'iPhone e costruisce con Bonsai muri, solai, porte, finestre e locali, allineati sulla nuvola di punti. Poi prepara viste, tavole e DXF.</p>
+    <div class="acts rv"><a class="btn solid" href="/download/materscan_import.zip" download>scarica l'add-on (.zip)</a><a class="btn" href="#guida">guida all'installazione</a></div>
+    <div class="meta rv">versione <span data-ms-ver>0.6.5</span> · <span data-ms-size>63 KB</span> · Blender 4.2 o successivo · richiede Bonsai · licenza GPL-3.0 · <a href="https://github.com/materscan/materscan-import" target="_blank" rel="noopener" style="color:#c3cad4">codice su GitHub</a></div>
+  </div>
+  <div class="pic rv" aria-hidden="true"><svg viewBox="0 0 600 480" id="iso"></svg></div>
+</div></section>
+
+<style>
+.req{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.req div{padding:24px;border-radius:20px;background:var(--soft);border:1px solid var(--line)}
+.req b{display:block;font:500 19px "Inter Tight",sans-serif;margin-bottom:6px}
+.req p{margin:0;color:var(--mute);font-size:15px}
+.req a{color:var(--acc)}
+h2.sec{font-size:clamp(32px,4.4vw,56px);margin-bottom:28px}
+@media(max-width:860px){.req{grid-template-columns:1fr}}
+</style>
+<section class="band"><div class="wrap">
+  <h2 class="sec rv">cosa ti serve</h2>
+  <div class="req">
+    <div class="rv"><b>Blender 4.2 o successivo</b><p>Gratuito per Mac, Windows e Linux. Scaricalo da <a href="https://www.blender.org/download/" target="_blank" rel="noopener">blender.org</a>.</p></div>
+    <div class="rv"><b>Bonsai</b><p>L'estensione BIM open source di Blender, prima chiamata BlenderBIM. Si installa da dentro Blender: vedi il passo 2. Sito: <a href="https://bonsaibim.org" target="_blank" rel="noopener">bonsaibim.org</a>.</p></div>
+    <div class="rv"><b>Un rilievo con RoomPlan</b><p>Nell'app, Impostazioni › Sviluppatore › “Riconosci stanze” acceso durante la scansione, poi “Condividi per il computer”.</p></div>
+  </div>
+</div></section>
+
+<style>
+#guida{background:var(--soft)}
+.steps{list-style:none;margin:0;padding:0;counter-reset:s;display:grid;gap:14px}
+.steps>li{counter-increment:s;display:grid;grid-template-columns:56px minmax(0,1fr);gap:18px;padding:24px;border-radius:22px;background:var(--card);border:1px solid var(--line)}
+.steps>li::before{content:counter(s);display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--grad);color:#fff;font:500 17px Inter,sans-serif}
+.steps h3{font-size:24px;margin:8px 0 8px}
+.steps p{margin:0 0 8px;color:var(--mute)}
+.steps ol,.steps ul{margin:6px 0 0;padding-inline-start:1.2em;color:var(--mute)}
+.steps li li{padding:3px 0}
+.steps a{color:var(--acc)}
+.path{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 4px}
+.path span{padding:4px 10px;border-radius:8px;background:var(--soft);border:1px solid var(--line);font-size:14px;color:var(--ink);white-space:nowrap}
+.path i{font-style:normal;color:var(--mute)}
+</style>
+<section class="band" id="guida"><div class="wrap">
+  <h2 class="sec rv">guida all'installazione</h2>
+  <ol class="steps">
+    <li class="rv"><div><h3>installa Blender</h3><p>Scarica e installa Blender 4.2 o successivo da <a href="https://www.blender.org/download/" target="_blank" rel="noopener">blender.org/download</a>. Su Windows senza permessi di amministratore va bene anche la versione “Portable .zip”.</p></div></li>
+    <li class="rv"><div><h3>installa Bonsai</h3><p>In Blender apri le preferenze e installa Bonsai dalle estensioni online:</p>
+      <div class="path"><span>Edit</span><i>›</i><span>Preferences</span><i>›</i><span>Get Extensions</span></div>
+      <ol><li>premi <b>Allow Online Access</b> la prima volta;</li><li>cerca <b>Bonsai</b> nella barra in alto a sinistra e premi <b>Install</b>;</li><li>controlla che Bonsai compaia attivo tra gli add-on.</li></ol>
+      <p style="margin-top:10px">Pagina ufficiale: <a href="https://extensions.blender.org/add-ons/bonsai/" target="_blank" rel="noopener">extensions.blender.org/add-ons/bonsai</a> · istruzioni: <a href="https://docs.bonsaibim.org/quickstart/installation.html" target="_blank" rel="noopener">docs.bonsaibim.org</a></p></div></li>
+    <li class="rv"><div><h3>installa l'add-on MaterScan</h3><p><a href="/download/materscan_import.zip" download>Scarica materscan_import.zip</a> e non scompattarlo. Poi in Blender:</p>
+      <div class="path"><span>Edit</span><i>›</i><span>Preferences</span><i>›</i><span>Get Extensions</span><i>›</i><span>▾ in alto a destra</span><i>›</i><span>Install from Disk…</span></div>
+      <p>Scegli il file .zip: l'add-on “Importa MaterScan” si attiva da solo. In alternativa puoi trascinare lo .zip dentro la finestra di Blender.</p></div></li>
+    <li class="rv"><div><h3>esporta il rilievo dall'iPhone</h3><ol><li>In MaterScan accendi <b>Impostazioni › Sviluppatore › Riconosci stanze</b> prima di scansionare.</li><li>Scansiona e ottimizza come sempre, con i target.</li><li>Dal menu della scansione scegli <b>Condividi per il computer</b> e manda il file .materscan al Mac o al PC (AirDrop, File, Mail).</li></ol></div></li>
+    <li class="rv"><div><h3>importa in Blender</h3><div class="path"><span>File</span><i>›</i><span>Import</span><i>›</i><span>MaterScan (.materscan)</span></div>
+      <p>Prima di confermare puoi scegliere:</p>
+      <ul><li><b>Riallinea sulla nuvola</b>: sposta muri, pavimenti e soffitti sui piani della nuvola;</li><li><b>Spessore muri di default</b>: 30 cm, RoomPlan non misura lo spessore;</li><li><b>Spessore solai</b>, <b>arredi come ingombri</b>, <b>solaio superiore dalla nuvola</b>;</li><li><b>Importa la nuvola</b> e il numero massimo di punti.</li></ul></div></li>
+    <li class="rv"><div><h3>usa il pannello MaterScan</h3><p>Nella vista 3D premi <kbd>N</kbd> e apri la scheda <b>MaterScan</b>:</p>
+      <ul><li><b>Crea viste</b>: piante per piano, quattro prospetti e le sezioni come disegni Bonsai;</li><li><b>Sezioni verticali</b>: A-A e B-B sono già fatte in automatico, a croce al centro; con <b>Aggiungi sezione</b> metti tu dove tagliare, con una freccia da spostare (G) e ruotare (R Z), anche a gradini con <b>Scalino</b>;</li><li><b>Crea tavole</b>: una tavola per vista, a scala standard, con cartiglio;</li><li><b>Esporta DXF</b>: piante, sezioni e prospetti in metri, centimetri o millimetri, singoli e uniti, con le linee nascoste già tolte;</li><li><b>Esporta pacchetto per Revit</b>: una cartella da condividere (più lo zip) con l'IFC, i DXF e uno script Dynamo che in Revit ricrea muri, porte, finestre, solai e locali veri e modificabili (Revit 2022 o successivo);</li><li><b>Muri da controllare</b>: l'elenco dei muri che vanno verificati a mano.</li></ul></div></li>
+  </ol>
+</div></section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,64px)}
+.two p{color:var(--mute)}
+.ver{list-style:none;margin:0;padding:0}
+.ver li{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:14px;padding:14px 0;border-top:1px solid var(--line);font-size:15px;color:var(--mute)}
+.ver b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+.note{padding:20px;border-radius:18px;background:var(--soft);border:1px solid var(--line);font-size:15px;color:var(--mute)}
+.note b{color:var(--ink)}
+@media(max-width:860px){.two{grid-template-columns:1fr}}
+</style>
+<section class="band"><div class="wrap two">
+  <div>
+    <h2 class="sec rv">aggiornamenti</h2>
+    <p class="rv">Quando esce una nuova versione la trovi qui, già aggiornata: scarica il nuovo .zip e installalo come al passo 3, sopra quello vecchio. Il codice sorgente e lo storico delle versioni sono pubblici su <a href="https://github.com/materscan/materscan-import" target="_blank" rel="noopener" style="color:var(--acc)">github.com/materscan/materscan-import</a>.</p>
+    <div class="note rv"><b>Aggiornamenti automatici.</b> In Blender puoi aggiungere MaterScan come repository: <span class="path"><span>Get Extensions</span><i>›</i><span>Repositories</span><i>›</i><span>+</span><i>›</i><span>Add Remote Repository</span></span> e come URL <code>https://materscan.com/blender/index.json</code>. Blender ti avviserà delle nuove versioni.</div>
+  </div>
+  <div>
+    <h2 class="sec rv">versioni</h2>
+    <ul class="ver rv" data-ms-versions>
+      <li><b>0.6.5</b>Compatibilità con NumPy 2 (le versioni future di Blender): il calcolo dei muri per Revit non usa più np.cross su vettori 2D.</li>
+      <li><b>0.6.4</b>Script Dynamo: dopo ogni porta o finestra controlla che il muro sia stato bucato (volume del muro); se la famiglia non lo buca aggiunge un foro rettangolare con le misure rilevate e lo scrive nel resoconto.</li>
+      <li><b>0.6.3</b>Pannello più chiaro: "Margine" diventa "Spazio attorno al modello"; il riquadro Sezioni verticali dice che A-A e B-B sono già fatte in automatico e che le tue le sostituiscono.</li>
+      <li><b>0.6.2</b>"Esporta pacchetto per Revit…" chiede la cartella dove salvare e ricorda l'ultima usata.</li>
+      <li><b>0.6.1</b>Pacchetto per Revit senza nuvola di punti (Revit la legge solo tramite ReCap); i DXF portano la fetta di nuvola sul layer MS_NUVOLA per il controllo.</li>
+      <li><b>0.6.0</b>Muri, porte, finestre, solai e locali veri e modificabili in Revit: nel pacchetto la cartella Dynamo/ con il modello in JSON e lo script MaterScan_in_Revit.dyn (Dynamo Player, Revit 2022–2027, IronPython 2.7 / CPython3 / PythonNet3).</li>
+      <li><b>0.5.2</b>"Esporta pacchetto per Revit": una cartella &lt;rilievo&gt;_Revit con IFC, DXF, scheda del rilievo e LEGGIMI con le istruzioni, più lo zip da condividere.</li>
+      <li><b>0.5.1</b>Export IFC2x3 per Revit corretto ("Entity with name '' not found in schema 'IFC2X3'"): la geometria solo IFC4 di Bonsai viene convertita prima della migrazione.</li>
+      <li><b>0.5.0</b>Sezioni verticali scelte da te, dritte o spezzate, con empty nella vista 3D (Aggiungi sezione, Scalino, Punto, Inverti verso, Profondità). Nel DXF le spezzate sono complete e sviluppate lungo la traccia; in Bonsai il primo tratto. Senza sezioni restano A-A e B-B automatiche.</li>
+      <li><b>0.4.1</b>"Crea tavole": una tavola per vista con cartiglio, scala standard e disegno centrato.</li>
+      <li><b>0.4.0</b>DXF in m/cm/mm, file singoli e unito, tracce di sezione, linee nascoste rimosse, 4 prospetti.</li>
+      <li><b>0.3.0</b>"Esporta IFC per Revit" (IFC2x3 CV2.0 o IFC4, georeferenza leggibile da Revit).</li>
+      <li><b>0.2.0</b>Muri Bonsai con strati e giunti; pannello MaterScan con "Crea viste" ed "Esporta DXF".</li>
+      <li><b>0.1.1</b>Prima versione pubblica: import del pacchetto .materscan in un modello IFC con Bonsai.</li>
+    </ul>
+  </div>
+</div></section>
+
+<style>
+.lim{background:var(--dark);color:#fff}
+.lim ul{margin:0;padding-inline-start:1.2em;color:#b7bfca;max-width:52em}
+.lim li{padding:6px 0}
+.lim h2{color:#fff}
+.lim .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:36px}
+.lim .btn:hover{background:#fff;color:#0b0d10}
+</style>
+<section class="band lim"><div class="wrap">
+  <h2 class="sec rv">limiti da conoscere</h2>
+  <ul class="rv">
+    <li>È un add-on sperimentale: controlla sempre il modello sulla nuvola prima di usarlo in un progetto.</li>
+    <li>RoomPlan non misura lo spessore dei muri: è quello impostato all'import.</li>
+    <li>Le scansioni unite non portano ancora i dati RoomPlan.</li>
+    <li>Le piante Bonsai sono tagliate a 1,60 m; i DXF dell'add-on sono in formato R12.</li>
+    <li>Revit importa la geometria per categoria, non come famiglie native. L'export per Revit non è ancora stato provato in Revit.</li>
+    <li>La precisione resta quella del LiDAR di iPhone e iPad: tipicamente ±1–2 cm a breve distanza.</li>
+  </ul>
+  <div class="cta rv"><a class="btn solid" href="/download/materscan_import.zip" download>scarica l'add-on</a><a class="btn" href="mailto:info@materscan.com?subject=Add-on%20Blender%20MaterScan">segnala un problema</a></div>
+  <p class="rv" style="color:#7c8594;font-size:14px;margin-top:16px">Problemi o suggerimenti: scrivi a <a href="mailto:info@materscan.com">info@materscan.com</a>.</p>
+</div></section>
+
+<style>
+footer{background:var(--dark);color:#9aa3af;padding:0 max(5vw,16px) 32px;font-size:14px}
+footer .wrap{border-top:1px solid #22262d;padding-top:28px;display:flex;flex-wrap:wrap;gap:16px 36px;justify-content:space-between}
+footer a{text-decoration:none}footer a:hover{color:#fff}
+</style>
+<footer><div class="wrap"><span>© MaterScan 2026 · materscan.com</span><a href="/">home</a><a href="/#download">download</a><a href="mailto:info@materscan.com">info@materscan.com</a><a href="https://github.com/materscan/materscan-import" target="_blank" rel="noopener">GitHub</a><span>Blender è un marchio della Blender Foundation. Bonsai è un progetto di IfcOpenShell.</span></div></footer>
+
+<script>
+{
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
+document.querySelectorAll('.rv').forEach(el=>io.observe(el));
+// isometric room: cloud on the left half, IFC walls on the right half
+const S=46,OX=290,OY=182,P=(x,y,z)=>[OX+(x-y)*.866*S,OY+(x+y)*.5*S-z*S],pt=a=>a.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ');
+const T=.3,H=2.7,C=1.05,R=Math.random;
+const boxes=[[-T,-T,1.2,0,0,H,'w'],[1.2,-T,2,0,2.1,H,'w'],[2,-T,5+T,0,0,H,'w'],[-T,0,0,1.5,0,H,'w'],[-T,1.5,0,2.8,0,.9,'w'],[-T,1.5,0,2.8,2.2,H,'w'],[-T,2.8,0,4+T,0,H,'w'],[5,0,5+T,4,0,C,'c'],[-T,4,5+T,4+T,0,C,'c'],[2.2,1.6,3.6,2.5,0,.75,'f']];
+const col={w:['#ffffff','#c9d6ea','#8fa6c9'],c:['#3EA0FF','#bcd2f0','#7d97c0'],f:['#3EA0FF','#2a78d8','#0050D0']};
+boxes.sort((a,b)=>(a[0]+a[1]+a[2]+a[3])-(b[0]+b[1]+b[2]+b[3])||a[4]-b[4]);
+let m=`<polygon points="${pt([P(0,0,0),P(5,0,0),P(5,4,0),P(0,4,0)])}" fill="#16243a" stroke="#2c4366"/>`;
+for(const[x0,y0,x1,y1,z0,z1,k]of boxes){const c=col[k];
+ m+=`<polygon points="${pt([P(x0,y1,z0),P(x1,y1,z0),P(x1,y1,z1),P(x0,y1,z1)])}" fill="${c[1]}"/><polygon points="${pt([P(x1,y0,z0),P(x1,y1,z0),P(x1,y1,z1),P(x1,y0,z1)])}" fill="${c[2]}"/><polygon points="${pt([P(x0,y0,z1),P(x1,y0,z1),P(x1,y1,z1),P(x0,y1,z1)])}" fill="${c[0]}"/>`}
+let d='';const add=(x,y,z)=>{const[p,q]=P(x,y,z);d+=`<rect x="${p.toFixed(1)}" y="${q.toFixed(1)}" width="1.6" height="1.6" fill="#3EA0FF" opacity="${(.3+R()*.6).toFixed(2)}"/>`};
+for(let i=0;i<900;i++)add(R()*5,R()*4,0);for(let i=0;i<800;i++){const x=R()*5,z=R()*H;if(x>1.2&&x<2&&z<2.1)continue;add(x,0,z)}for(let i=0;i<700;i++)add(0,R()*4,R()*H);
+const svg=document.getElementById('iso');
+svg.innerHTML=`<defs><clipPath id="cl"><rect x="0" y="0" width="300" height="480"/></clipPath><clipPath id="cr"><rect x="300" y="0" width="300" height="480"/></clipPath></defs><g clip-path="url(#cl)">${d}</g><g clip-path="url(#cr)">${m}</g><line x1="300" y1="30" x2="300" y2="450" stroke="#3EA0FF" stroke-width="1.5" stroke-dasharray="4 6"/>`;
+}
+</script>
+<script>
+// MaterScan: versione, peso e storico dall'ultima release su GitHub (i download puntano lì tramite _redirects)
+(async()=>{try{
+  const r=await fetch('https://api.github.com/repos/materscan/materscan-import/releases?per_page=30');if(!r.ok)return;
+  const rs=(await r.json()).filter(x=>!x.draft&&!x.prerelease);if(!rs.length)return;
+  const v=rs[0].tag_name.replace(/^v/,''),a=rs[0].assets.find(x=>x.name==='materscan_import.zip');
+  document.querySelectorAll('[data-ms-ver]').forEach(e=>e.textContent=v);
+  if(a)document.querySelectorAll('[data-ms-size]').forEach(e=>e.textContent=Math.round(a.size/1024)+' KB');
+  const ul=document.querySelector('[data-ms-versions]');if(!ul)return;
+  const have=new Set([...ul.querySelectorAll('li>b')].map(b=>b.textContent.trim()));
+  const first=ul.firstElementChild;
+  for(const x of rs.slice().reverse()){const ver=x.tag_name.replace(/^v/,'');if(have.has(ver))continue;
+    const line=((x.body||'').split('\n').find(l=>l.startsWith('- '))||'').slice(2).replace(/\*\*|`/g,'');
+    const li=document.createElement('li'),b=document.createElement('b');b.textContent=ver;li.append(b,document.createTextNode(line));
+    ul.insertBefore(li,ul.firstElementChild);have.add(ver)}
+}catch(e){}})();
+</script>
+</body>
+</html>
