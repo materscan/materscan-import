@@ -1,4 +1,8 @@
-"""CAD drawings from the IFC model, as DXF: plans per storey, sections A/B, four elevations.
+"""CAD drawings from the IFC model, as DXF: plans per storey, sections, four elevations.
+
+- Sections: the ones placed by the user (straight or jogged, see sections.py) or, if there are
+  none, A/B through the middle of the model. A jogged section is cut segment by segment and
+  developed along its trace.
 
 - Cut: what the plane crosses (MS_SEZIONE, MS_APERTURE, MS_ARREDI), joints between solids removed.
 - Projection: visible edges beyond the plane (MS_PROIEZIONE), hidden lines removed with a
@@ -99,6 +103,7 @@ class View:
     lines: dict = field(default_factory=dict)    # layer -> list[(x1,y1,x2,y2)]
     points: list = field(default_factory=list)   # cloud slice (x, y)
     texts: list = field(default_factory=list)    # (layer, x, y, h, text)
+    parts: list = field(default_factory=list)    # sections.Part: one cutting plane per segment (sections)
 
     def bbox(self):
         xs, ys = [], []
@@ -297,7 +302,8 @@ def _storeys(f):
     return sorted(f.by_type("IfcBuildingStorey"), key=lambda st: st.Elevation or 0.0)
 
 
-def standard_views(f, meshes: list[Mesh], cut_height: float = 1.10) -> list[View]:
+def standard_views(f, meshes: list[Mesh], cut_height: float = 1.10, sections: Optional[list] = None,
+                   notes: Optional[list] = None) -> list[View]:
     """From the IFC (Bonsai edits included). Same axis convention as MaterScan: u = d × Z,
     coordinates absolute (plans in X, Y; sections and elevations in u·p, Z)."""
     import ifcopenshell.geom
@@ -334,14 +340,35 @@ def standard_views(f, meshes: list[Mesh], cut_height: float = 1.10) -> list[View
         views.append(view)
 
     depth_all = float(np.linalg.norm(hi - lo)) + 2
-    # sections through the middle: A looks +Y (plane XZ), B looks +X (plane YZ)
     sec = []
-    for letter, d in (("A", np.array([0, 1.0, 0])), ("B", np.array([1.0, 0, 0]))):
-        u = np.cross(d, Z)
-        v = View(f"Sezione_{letter}", f"SEZIONE {letter}-{letter}", np.array([c[0], c[1], 0.0]), d, u, Z.copy(),
-                 depth=depth_all)
-        views.append(v)
-        sec.append((letter, v))
+    if sections:
+        from . import sections as S
+        for spec in sections:
+            try:
+                trace, parts, d = S.layout(spec, lo, hi)
+            except ValueError as e:
+                if notes is not None:
+                    notes.append(f"Sezione {spec.letter}: {e}")
+                continue
+            if not parts:
+                if notes is not None:
+                    notes.append(f"Sezione {spec.letter}: nessun tratto taglia (tutti paralleli al verso di vista)")
+                continue
+            p0 = parts[0]
+            jog = len(parts) > 1 or len(trace) > 2
+            v = View(f"Sezione_{spec.letter}", f"SEZIONE {spec.letter}-{spec.letter}" + (" (spezzata)" if jog else ""),
+                     p0.origin, p0.normal, p0.u, Z.copy(), depth=float(spec.depth) or depth_all)
+            v.parts = parts
+            views.append(v)
+            sec.append((spec.letter, trace, parts))
+    else:
+        # sections through the middle: A looks +Y (plane XZ), B looks +X (plane YZ)
+        for letter, d in (("A", np.array([0, 1.0, 0])), ("B", np.array([1.0, 0, 0]))):
+            u = np.cross(d, Z)
+            v = View(f"Sezione_{letter}", f"SEZIONE {letter}-{letter}", np.array([c[0], c[1], 0.0]), d, u, Z.copy(),
+                     depth=depth_all)
+            views.append(v)
+            sec.append((letter, v))
     # elevations: viewer outside, looking at the facade
     m = 1.0
     for name, title, o, d in (("Prospetto_Sud", "PROSPETTO SUD", (c[0], lo[1] - m, 0), (0, 1.0, 0)),
@@ -354,9 +381,31 @@ def standard_views(f, meshes: list[Mesh], cut_height: float = 1.10) -> list[View
 
     # section traces on every plan
     for pv in [v for v in views if v.name.startswith("Pianta_")]:
-        for letter, sv in sec:
-            _trace(pv, letter, sv, lo, hi)
+        for item in sec:
+            if len(item) == 3:
+                _trace_poly(pv, *item)
+            else:
+                _trace(pv, item[0], item[1], lo, hi)
     return views
+
+
+def _trace_poly(plan: View, letter: str, trace, parts, h: float = 0.25) -> None:
+    """User section: the whole polyline (jogs included), arrows on the end segments, letters at the ends."""
+    L = plan.lines.setdefault("MS_TRACCIA_SEZ", [])
+    for p, q in zip(trace[:-1], trace[1:]):
+        L.append((float(p[0]), float(p[1]), float(q[0]), float(q[1])))
+    for p, prev, part in ((trace[0], trace[1], parts[0]), (trace[-1], trace[-2], parts[-1])):
+        d2 = part.normal[:2]
+        along = np.array([-d2[1], d2[0]])
+        tip = p + d2 * 0.5
+        L.append((float(p[0]), float(p[1]), float(tip[0]), float(tip[1])))
+        for side in (1, -1):
+            b = tip - d2 * 0.15 + along * 0.08 * side
+            L.append((float(tip[0]), float(tip[1]), float(b[0]), float(b[1])))
+        out = p - prev
+        out = out / max(float(np.hypot(*out)), 1e-9)
+        lab = p + out * 0.3
+        plan.texts.append(("MS_TRACCIA_SEZ", float(lab[0]), float(lab[1]), h, letter))
 
 
 def _trace(plan: View, letter: str, sv: View, lo, hi, over: float = 0.8, h: float = 0.25) -> None:
@@ -380,22 +429,44 @@ def _trace(plan: View, letter: str, sv: View, lo, hi, over: float = 0.8, h: floa
 
 # ---------------------------------------------------------------- export
 
-def build(f, cut_height: float = 1.10, pts: Optional[np.ndarray] = None, with_cloud: bool = True) -> list[View]:
-    meshes = meshes_from_ifc(f)
-    views = standard_views(f, meshes, cut_height)
-    for v in views:
+def run_view(v: View, meshes: list[Mesh], pts: Optional[np.ndarray] = None, with_cloud: bool = True) -> None:
+    """Cut + projection. A view with parts (user section) is done segment by segment: each segment
+    cuts with its own plane, keeps only its stretch of the drawing and is moved to its developed place."""
+    if not v.parts:
         if v.cut:
             cut(v, meshes)
             if with_cloud:
                 cloud_slice(v, pts)
         project(v, meshes)
+        return
+    from .sections import clip_shift
+    for p in v.parts:
+        sv = View(v.name, v.title, p.origin, p.normal, p.u, v.v, depth=v.depth)
+        # orthographic view: only solids reaching this stretch can appear (or hide) in it
+        ms = [m for m in meshes if (m.verts @ p.u).max() >= p.a - 0.01 and (m.verts @ p.u).min() <= p.b + 0.01]
+        cut(sv, ms)
+        if with_cloud:
+            cloud_slice(sv, pts)
+        project(sv, ms)
+        for layer, segs in sv.lines.items():
+            v.lines.setdefault(layer, []).extend(clip_shift(segs, p.a, p.b, p.offset))
+        v.points += [(x - p.a + p.offset, y) for x, y in sv.points if p.a <= x <= p.b]
+
+
+def build(f, cut_height: float = 1.10, pts: Optional[np.ndarray] = None, with_cloud: bool = True,
+          sections: Optional[list] = None, notes: Optional[list] = None) -> list[View]:
+    meshes = meshes_from_ifc(f)
+    views = standard_views(f, meshes, cut_height, sections=sections, notes=notes)
+    for v in views:
+        run_view(v, meshes, pts, with_cloud)
     return views
 
 
 def export_dxf(f, folder: str, base: str, pts: Optional[np.ndarray] = None, cut_height: float = 1.10,
-               with_cloud: bool = True, unit: str = "m") -> dict:
+               with_cloud: bool = True, unit: str = "m", sections: Optional[list] = None) -> dict:
     k = UNITS[unit]
-    views = build(f, cut_height, pts, with_cloud)
+    notes: list = []
+    views = build(f, cut_height, pts, with_cloud, sections=sections, notes=notes)
     single = os.path.join(folder, "Singoli")
     merged = os.path.join(folder, "Unito")
     os.makedirs(single, exist_ok=True)
@@ -422,7 +493,7 @@ def export_dxf(f, folder: str, base: str, pts: Optional[np.ndarray] = None, cut_
         y -= hmax + gap + 1.0
     mp = os.path.join(merged, f"{base}_Unito.dxf")
     write_dxf_r12(mp, placed, k, unit)
-    return {"singoli": paths, "unito": mp, "viste": len(views)}
+    return {"singoli": paths, "unito": mp, "viste": len(views), "note": notes}
 
 
 def write_dxf_r12(path: str, placed: list, k: float, unit: str) -> None:

@@ -4,7 +4,7 @@ Add-on per Blender 4.2+ che importa un rilievo **MaterScan** (pacchetto `.maters
 
 - Sito e guida: https://materscan.com/blender
 - Download diretto dell'ultima versione: https://materscan.com/download/materscan_import.zip
-- Repository: https://github.com/materscan/materscan-import
+- Repository e versioni: https://github.com/materscan/materscan-import (vedi [CHANGELOG.md](CHANGELOG.md) e Releases)
 - Contatti: info@materscan.com
 
 ## Requisiti
@@ -16,13 +16,28 @@ Edit › Preferences › Get Extensions › ▾ in alto a destra › **Install f
 
 ## Uso
 1. File › Import › MaterScan (.materscan)
-2. Vista 3D › barra laterale (N) › scheda **MaterScan**: Crea viste, Crea tavole, Esporta DXF, Esporta IFC per Revit, Muri da controllare.
+2. Vista 3D › barra laterale (N) › scheda **MaterScan**: Crea viste, Crea tavole, Sezioni verticali, Esporta DXF, Esporta IFC per Revit, Muri da controllare.
+
+### Sezioni verticali (dalla 0.5.0)
+- **Aggiungi sezione**: un empty a freccia "Sezione A" al cursore 3D (al centro del modello se il cursore è nell'origine). La freccia è il verso di vista: G per spostarla, R Z per ruotarla, ⇄ per invertire il verso.
+- **Scalino** / **Punto**: spezza la traccia con empty figli ("Sezione A.1", "A.2"…), da spostare con G. I tratti paralleli al verso di vista (entro 15°) sono gradini e non tagliano. Gli estremi arrivano sempre fino al bordo del modello.
+- **Profondità**: quanto guarda oltre il taglio (0 = tutto il modello).
+- Senza sezioni restano le A-A e B-B automatiche. Esporta DXF fa le sezioni spezzate complete (tratto per tratto, sviluppate lungo la traccia) e le tracce in pianta. Crea viste in Bonsai fa solo il primo tratto, perché Bonsai taglia con un solo piano.
+- Test: `python3 -m unittest discover -s tests -v` (serve solo numpy).
 
 ## Struttura
-- `materscan_import/` – sorgente dell'add-on (cartella dell'estensione: `blender_manifest.toml`, `__init__.py`, `panel.py`, `core/`)
-- `dist/materscan_import-<versione>.zip` – pacchetto pronto da installare
+- `materscan_import/` – sorgente dell'add-on (cartella dell'estensione: `blender_manifest.toml`, `__init__.py`, `panel.py`, `sections_ui.py`, `core/`, `dynamo/`)
+- `tests/` – test (solo numpy): `python3 -m unittest discover -s tests -v`
+- `tools/build_release.py` – crea in `dist/` lo zip, `index.json` per Blender e le note di versione
 
-Per una nuova versione: aggiorna `version` in `blender_manifest.toml` e in `bl_info`, crea lo zip con il contenuto della cartella `materscan_import/` alla radice, caricalo sul sito come `materscan_import.zip` e aggiorna `blender/index.json`.
+## Nuova versione (automatica)
+1. Aggiorna `version` in `blender_manifest.toml` e `bl_info` in `__init__.py`, e aggiungi la voce in `CHANGELOG.md`.
+2. Commit su `main` e tag `vX.Y.Z`, poi push.
+3. GitHub Actions fa girare i test e pubblica la release con `materscan_import-X.Y.Z.zip`, `materscan_import.zip` e `index.json`.
+4. Il sito punta all'ultima release: download, `blender/index.json` (aggiornamenti dentro Blender) e numero di versione si aggiornano da soli.
+
+### Pacchetto per Revit (dalla 0.6.0)
+"Esporta pacchetto per Revit" crea `<rilievo>_Revit/` (IFC, Dynamo/, DXF/ con le fette di nuvola su MS_NUVOLA, scheda, LEGGIMI; niente nuvola completa: Revit vuole ReCap) e lo zip. In `Dynamo/` c'è `MaterScan_in_Revit.dyn`: da Gestisci › Dynamo Player ricrea muri, porte, finestre, solai e locali come elementi Revit veri e modificabili (Revit 2022–2027, non LT), leggendo `<rilievo>_modello_revit.json`. Lo script (`dynamo/materscan_revit.py`) gira su IronPython 2.7, CPython3 e PythonNet3; test con un'API Revit simulata: `python3 -m unittest tests/test_dynamo_script.py`.
 
 ## Limiti
 Add-on sperimentale. RoomPlan non misura lo spessore dei muri (si imposta all'import, predefinito 30 cm); le scansioni unite non portano ancora i dati RoomPlan; l'export per Revit non è ancora stato provato in Revit.

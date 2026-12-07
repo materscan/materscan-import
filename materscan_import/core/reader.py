@@ -87,3 +87,21 @@ def read_points(pkg: Package, max_points: int = 2_000_000, chunk: int = 1_000_00
 
 def xyz(points: np.ndarray) -> np.ndarray:
     return np.stack([points["x"], points["y"], points["z"]], axis=1).astype(np.float64)
+
+
+def iter_points(pkg: Package, chunk: int = 1_000_000):
+    """Yield every point in chunks (structured arrays), streaming from the ZIP: for full exports."""
+    if pkg.point_count == 0:
+        return
+    pname = (pkg.manifest.get("points") or {}).get("file", "points.bin")
+    rest = b""
+    with zipfile.ZipFile(pkg.path) as zf, zf.open(pname) as f:
+        while True:
+            buf = f.read(chunk * POINT_DTYPE.itemsize)
+            if not buf:
+                break
+            buf = rest + buf
+            n = len(buf) // POINT_DTYPE.itemsize
+            rest = buf[n * POINT_DTYPE.itemsize:]
+            if n:
+                yield np.frombuffer(buf[: n * POINT_DTYPE.itemsize], dtype=POINT_DTYPE)

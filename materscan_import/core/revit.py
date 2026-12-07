@@ -8,7 +8,10 @@ IFC is never changed. What it does:
 - IFC2X3 has no IfcMapConversion: the georeference goes into IfcSite (lat/lon/elevation) and into
   ePset_MapConversion / ePset_ProjectedCRS, the buildingSMART convention for 2x3;
 - one owner history (MaterScan) for every object, as IFC2X3 requires;
-- layered walls → IfcWallStandardCase, Pset_WallCommon.IsExternal from the survey.
+- layered walls → IfcWallStandardCase, Pset_WallCommon.IsExternal from the survey;
+- IFC4-only geometry (written by Bonsai) rebuilt before migrating to IFC2X3, which has no
+  equivalent and would make the migrator fail ("Entity with name '' not found in schema"):
+  IfcIndexedPolyCurve → IfcPolyline, IfcPolygonalFaceSet / IfcTriangulatedFaceSet → IfcFacetedBrep.
 """
 from __future__ import annotations
 
@@ -62,6 +65,95 @@ def _clean(g, include_spaces: bool, include_furniture: bool) -> list[str]:
     return notes
 
 
+def _replace_everywhere(g, old, new) -> None:
+    for inv in g.get_inverse(old):
+        ue.replace_attribute(inv, old, new)
+
+
+def _remove_if_unused(g, *items) -> None:
+    for it in items:
+        if it is not None and not g.get_inverse(it):
+            g.remove(it)
+
+
+def _polycurves_to_polylines(g) -> int:
+    """IfcIndexedPolyCurve (IFC4) → IfcPolyline. Arc segments keep their three points (chord)."""
+    n = 0
+    for c in list(g.by_type("IfcIndexedPolyCurve")):
+        co = c.Points.CoordList
+        idx: list[int] = []
+        if c.Segments:
+            for seg in c.Segments:
+                ids = [int(i) for i in seg.wrappedValue]
+                if idx and ids and ids[0] == idx[-1]:
+                    ids = ids[1:]
+                idx += ids
+        else:
+            idx = list(range(1, len(co) + 1))
+        closed_needed = any(inv.is_a("IfcArbitraryClosedProfileDef") for inv in g.get_inverse(c))
+        if closed_needed and idx and idx[0] != idx[-1]:
+            idx.append(idx[0])
+        pts = [g.createIfcCartesianPoint(tuple(float(x) for x in co[i - 1])) for i in idx]
+        new = g.createIfcPolyline(pts)
+        _replace_everywhere(g, c, new)
+        pl = c.Points
+        g.remove(c)
+        _remove_if_unused(g, pl)
+        n += 1
+    return n
+
+
+def _facesets_to_breps(g) -> int:
+    """IfcPolygonalFaceSet / IfcTriangulatedFaceSet (IFC4 tessellation) → IfcFacetedBrep."""
+    n = 0
+    for fs in list(g.by_type("IfcTessellatedFaceSet")):
+        co = fs.Coordinates.CoordList
+        pn = list(getattr(fs, "PnIndex", None) or [])
+        P = [g.createIfcCartesianPoint(tuple(float(x) for x in p)) for p in co]
+
+        def pt(i):
+            return P[(pn[i - 1] if pn else i) - 1]
+
+        loops = []
+        if fs.is_a("IfcTriangulatedFaceSet"):
+            loops = [([pt(i) for i in tri], []) for tri in fs.CoordIndex]
+        else:
+            for face in fs.Faces:
+                inner = [[pt(i) for i in ring] for ring in (getattr(face, "InnerCoordIndices", None) or [])]
+                loops.append(([pt(i) for i in face.CoordIndex], inner))
+        faces = []
+        for outer, inner in loops:
+            bounds = [g.createIfcFaceOuterBound(g.createIfcPolyLoop(outer), True)]
+            bounds += [g.createIfcFaceBound(g.createIfcPolyLoop(r), True) for r in inner]
+            faces.append(g.createIfcFace(bounds))
+        brep = g.createIfcFacetedBrep(g.createIfcClosedShell(faces))
+        for inv in g.get_inverse(fs):
+            if inv.is_a("IfcShapeRepresentation") and inv.RepresentationType in ("Tessellation", "Triangulation"):
+                inv.RepresentationType = "Brep"
+        _replace_everywhere(g, fs, brep)
+        old_faces = list(fs.Faces) if fs.is_a("IfcPolygonalFaceSet") else []
+        coords = fs.Coordinates
+        g.remove(fs)
+        for fc in old_faces:
+            _remove_if_unused(g, fc)
+        _remove_if_unused(g, coords)
+        n += 1
+    return n
+
+
+def _fill_optional_positions(g) -> int:
+    """IFC4 lets IfcSweptAreaSolid.Position be empty (= origin); IFC2X3 requires it."""
+    n = 0
+    origin = None
+    for e in g.by_type("IfcSweptAreaSolid"):
+        if e.Position is None:
+            if origin is None:
+                origin = g.createIfcAxis2Placement3D(g.createIfcCartesianPoint((0.0, 0.0, 0.0)), None, None)
+            e.Position = origin
+            n += 1
+    return n
+
+
 def _to_2x3(g):
     import ifcpatch
     # classes with no IFC2X3 occurrence: map to the closest one Revit understands
@@ -73,7 +165,10 @@ def _to_2x3(g):
         ot = e.ObjectType or e.Name or "Sanitario"
         e = ifcopenshell.util.schema.reassign_class(g, e, "IfcFlowTerminal")
         e.ObjectType = ot
-    return ifcpatch.execute({"input": "materscan", "file": g, "recipe": "Migrate", "arguments": ["IFC2X3"]})
+    import contextlib
+    import io
+    with contextlib.redirect_stdout(io.StringIO()):   # the migrator prints every entity
+        return ifcpatch.execute({"input": "materscan", "file": g, "recipe": "Migrate", "arguments": ["IFC2X3"]})
 
 
 def _single_owner_history(out) -> None:
@@ -139,6 +234,9 @@ def export_for_revit(src: ifcopenshell.file, path: str, *, schema: str = "IFC2X3
     if schema == "IFC2X3":
         if g.by_type("IfcMapConversion") or g.by_type("IfcProjectedCRS"):
             _run(g, "georeference.remove_georeferencing")
+        _polycurves_to_polylines(g)
+        _facesets_to_breps(g)
+        _fill_optional_positions(g)
         out = _to_2x3(g)
         _georef_2x3(out, geo)
     else:

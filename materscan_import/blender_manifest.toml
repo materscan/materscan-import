@@ -1,6 +1,6 @@
 schema_version = "1.0.0"
 id = "materscan_import"
-version = "0.4.1"
+version = "0.6.5"
 name = "Importa MaterScan"
 tagline = "Rilievo MaterScan (RoomPlan + LiDAR) in modello IFC con Bonsai"
 maintainer = "MaterScan <info@materscan.com>"
