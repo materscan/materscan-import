@@ -1,5 +1,8 @@
 # Versioni
 
+## 0.6.6 – 07/12/2026
+- Script Dynamo: porte e finestre agganciate al muro lo bucano da sole e il buco le segue quando le sposti; il foro fisso si aggiunge solo se Revit non le aggancia. Rilanciato su un progetto fatto con la 0.6.4, toglie i fori doppi.
+
 ## 0.6.5 – 07/12/2026
 - Compatibilità con NumPy 2 (le versioni future di Blender): il calcolo dei muri per Revit non usa più `np.cross` su vettori 2D.
 - Versioni pubblicate in automatico su GitHub (Releases) e sul sito.

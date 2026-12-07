@@ -3,7 +3,7 @@
 bl_info = {
     "name": "Importa MaterScan",
     "author": "MaterScan (materscan.com)",
-    "version": (0, 6, 5),
+    "version": (0, 6, 6),
     "blender": (4, 2, 0),
     "location": "File > Importa > MaterScan (.materscan); Vista 3D > barra laterale (N) > MaterScan",
     "description": "Crea un modello IFC (muri, solai, porte, finestre, locali) da un rilievo MaterScan, con Bonsai",

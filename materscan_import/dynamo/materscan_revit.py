@@ -12,9 +12,9 @@ import math
 clr.AddReference("RevitAPI")
 clr.AddReference("RevitServices")
 from Autodesk.Revit.DB import (BuiltInCategory, BuiltInParameter, CompoundStructure, CurveArray, CurveLoop,
-                               Element, ElementId, FamilySymbol, FilteredElementCollector, Floor, FloorType,
-                               Level, Line, MaterialFunctionAssignment, StorageType, UV, ViewFamily,
-                               ViewFamilyType, ViewPlan, Wall, WallKind, WallType, XYZ)
+                               Element, ElementId, FamilyInstance, FamilySymbol, FilteredElementCollector, Floor,
+                               FloorType, Level, Line, MaterialFunctionAssignment, Opening, StorageType, UV,
+                               ViewFamily, ViewFamilyType, ViewPlan, Wall, WallKind, WallType, XYZ)
 from Autodesk.Revit.DB.Structure import StructuralType
 from RevitServices.Persistence import DocumentManager
 from RevitServices.Transactions import TransactionManager
@@ -218,17 +218,6 @@ def opening_symbol(kind, width, height, cache={}):
 
 # ---------------------------------------------------------------- openings
 
-FT3 = FT ** 3
-
-
-def wall_volume(wall):
-    try:
-        p = wall.get_Parameter(BuiltInParameter.HOST_VOLUME_COMPUTED)
-        return p.AsDouble() if p is not None else None
-    except Exception:
-        return None
-
-
 def rect_hole(wall, o, z0):
     """Rectangular wall opening with the surveyed size (Revit API since 2010)."""
     a = wall.Location.Curve.GetEndPoint(0)
@@ -241,26 +230,69 @@ def rect_hole(wall, o, z0):
     return doc.Create.NewOpening(wall, p1, p2)
 
 
+def is_hosted_in(inst, wall):
+    host = getattr(inst, "Host", None)
+    return host is not None and host.Id == wall.Id
+
+
 def place_insert(o, sym, wall, L, z0):
-    """Door/window in its wall. Returns (instance, hole_added). If the wall volume does not drop
-    (instance not hosted, or a family that does not cut), a rectangular opening is added."""
-    v0 = wall_volume(wall)
+    """Door/window in its wall. Returns (instance, hole_added).
+    A wall-hosted door/window cuts its wall by itself and the cut follows it when moved, so nothing is
+    added. Only if Revit did not host it in the wall a rectangular opening is added (it would not move
+    with it). The wall volume is not a reliable test: Revit updates it at the end of the transaction."""
     inst = doc.Create.NewFamilyInstance(pt(o["center"], z0), sym, wall, L, StructuralType.NonStructural)
+    if not is_hosted_in(inst, wall):
+        # second chance with the overload without level (same API since Revit 2010)
+        try:
+            doc.Delete(inst.Id)
+            inst = doc.Create.NewFamilyInstance(pt(o["center"], z0), sym, wall, StructuralType.NonStructural)
+        except Exception:
+            pass
     if o["type"] == "window" or o["sill"] > 0.05:
         set_double(inst, ["INSTANCE_SILL_HEIGHT_PARAM"], ["Altezza davanzale", "Sill Height"], ft(o["sill"]))
     tag(inst, o["id"])
-    doc.Regenerate()
-    v1 = wall_volume(wall)
-    host = getattr(inst, "Host", None)
-    hosted = host is not None and host.Id == wall.Id
-    cut = v0 is not None and v1 is not None and v1 < v0 - 0.001 / FT3
-    if cut:
+    if is_hosted_in(inst, wall):
         return inst, False
     hole = rect_hole(wall, o, z0)
     tag(hole, o["id"] + "#foro")
-    if not hosted:
-        say("%s %s: non agganciata al muro, aggiunto il foro" % (o["type"], o["id"]))
+    say("%s %s: non agganciata al muro, aggiunto un foro fisso" % (o["type"], o["id"]))
     return inst, True
+
+
+def remove_double_holes():
+    """Rectangular openings added by version 0.6.4 where the door/window already cut the wall: a wall
+    opening of MaterScan with a MaterScan door/window of the same wall within 5 cm (plan) is removed.
+    Surveyed empty openings have no door/window there and stay."""
+    inserts = []
+    for fi in collect(FamilyInstance):
+        try:
+            p = fi.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)
+            c = p.AsString() if p is not None else None
+            host = getattr(fi, "Host", None)
+            if c and c.startswith(TAG) and host is not None:
+                inserts.append((host.Id, fi.Location.Point))
+        except Exception:
+            pass
+    if not inserts:
+        return 0
+    gone = 0
+    for op in collect(Opening):
+        try:
+            host = op.Host
+            if host is None:
+                continue
+            pts = [q for q in op.BoundaryRect]
+            if len(pts) < 2:
+                continue
+            mx, my = (pts[0].X + pts[1].X) / 2.0, (pts[0].Y + pts[1].Y) / 2.0
+            for hid, q in inserts:
+                if hid == host.Id and math.hypot(q.X - mx, q.Y - my) < ft(0.05):
+                    doc.Delete(op.Id)
+                    gone += 1
+                    break
+        except Exception:
+            pass
+    return gone
 
 
 # ---------------------------------------------------------------- run
@@ -289,6 +321,9 @@ def run(path):
         return ["Il file non e' un modello MaterScan per Revit"]
     done = already_done()
     TransactionManager.Instance.EnsureInTransaction(doc)
+    gone = remove_double_holes()
+    if gone:
+        say("Fori doppi tolti (la porta/finestra buca gia' il muro e il foro la segue): %d" % gone)
     levels = []
     for lv in data.get("levels", []):
         L = find_level(lv["elevation"])
@@ -352,7 +387,7 @@ def run(path):
             say("%s %s non creata: %s" % (o["type"], o["id"], e))
     say("Porte: %d, finestre: %d, aperture vuote: %d" % (counts["door"], counts["window"], counts["opening"]))
     if counts["holes"]:
-        say("Fori aggiunti nei muri perche' porta/finestra non li bucava: %d (se sposti la porta, sposta anche il foro)"
+        say("Fori fissi aggiunti per porte/finestre non agganciate al muro: %d (se le sposti, sposta anche il foro)"
             % counts["holes"])
 
     n = 0

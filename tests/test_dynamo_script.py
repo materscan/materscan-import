@@ -109,12 +109,12 @@ class KnownRoom(unittest.TestCase):
         self.assertEqual(len(self.doc.elements), n + 0, out)
 
 
-class Cuts(unittest.TestCase):
-    def run_with(self, cuts):
-        doc = R.new_document()
+class Hosting(unittest.TestCase):
+    def run_with(self, hosts, doc=None):
+        doc = doc or R.new_document()
         for e in doc.elements:
             if isinstance(e, R.FamilySymbol):
-                e.Family.cuts = cuts
+                e.Family.hosts = hosts
         fd, path = tempfile.mkstemp(suffix=".json")
         with os.fdopen(fd, "w") as fh:
             json.dump(ROOM, fh)
@@ -122,20 +122,46 @@ class Cuts(unittest.TestCase):
         os.remove(path)
         return doc, out
 
-    def test_family_that_cuts_gets_no_extra_hole(self):
-        doc, out = self.run_with(True)
-        self.assertEqual(len(of(doc, R.Opening)), 1, out)      # only the surveyed empty opening
-        self.assertFalse([l for l in out if l.startswith("Fori aggiunti")], out)
+    def holes(self, doc):
+        return [o for o in of(doc, R.Opening) if (o.params["ALL_MODEL_INSTANCE_COMMENTS"].value or "").endswith("#foro")]
 
-    def test_family_that_does_not_cut_gets_a_hole(self):
+    def test_hosted_door_gets_no_extra_hole(self):
+        """The family cuts the wall and the cut moves with it: no fixed opening on top."""
+        doc, out = self.run_with(True)
+        self.assertEqual(self.holes(doc), [], out)
+        self.assertEqual(len(of(doc, R.Opening)), 1, out)      # only the surveyed empty opening
+        self.assertFalse([l for l in out if "Fori fissi" in l or "non agganciata" in l], out)
+
+    def test_second_overload_hosts_it(self):
+        doc, out = self.run_with("4args")
+        inst = of(doc, R.FamilyInstance)
+        self.assertEqual(len(inst), 2)
+        self.assertTrue(all(i.Host is not None for i in inst))
+        self.assertEqual(self.holes(doc), [], out)
+
+    def test_not_hosted_gets_a_fixed_hole(self):
         doc, out = self.run_with(False)
-        holes = [o for o in of(doc, R.Opening) if o.params["ALL_MODEL_INSTANCE_COMMENTS"].value.endswith("#foro")]
+        holes = self.holes(doc)
         self.assertEqual(len(holes), 2, out)                   # door + window
-        self.assertIn("Fori aggiunti nei muri perche' porta/finestra non li bucava: 2 "
-                      "(se sposti la porta, sposta anche il foro)", out)
+        self.assertIn("Fori fissi aggiunti per porte/finestre non agganciate al muro: 2 "
+                      "(se le sposti, sposta anche il foro)", out)
         door_hole = [h for h in holes if h.host.params["ALL_MODEL_INSTANCE_COMMENTS"].value == "MaterScan:W1"][0]
         self.assertAlmostEqual(door_hole.p1.X * FT, 0.6)
         self.assertAlmostEqual(door_hole.p2.Z * FT, 2.1)
+
+    def test_rerun_removes_double_holes_of_0_6_4(self):
+        """Project made by 0.6.4: hosted door/window plus a fixed opening on top. A new run removes the
+        doubles and keeps the surveyed empty opening."""
+        doc, out = self.run_with(True)
+        walls = {w.params["ALL_MODEL_INSTANCE_COMMENTS"].value: w for w in of(doc, R.Wall)}
+        for fi in of(doc, R.FamilyInstance):                   # what 0.6.4 added
+            o = doc.Create.NewOpening(fi.host, R.XYZ(fi.point.X - 1, fi.point.Y, 0), R.XYZ(fi.point.X + 1, fi.point.Y, 7))
+            o.params["ALL_MODEL_INSTANCE_COMMENTS"].value = fi.params["ALL_MODEL_INSTANCE_COMMENTS"].value + "#foro"
+        self.assertEqual(len(of(doc, R.Opening)), 3)
+        doc, out = self.run_with(True, doc)
+        self.assertEqual(len(of(doc, R.Opening)), 1, out)
+        self.assertIn("Fori doppi tolti (la porta/finestra buca gia' il muro e il foro la segue): 2", out)
+        self.assertEqual(len(of(doc, R.FamilyInstance)), 2)    # doors/windows untouched, not duplicated
 
 
 class NoFamilies(unittest.TestCase):

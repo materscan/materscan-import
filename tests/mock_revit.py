@@ -209,10 +209,11 @@ class FloorType(HostType):
 
 
 class Family(object):
-    def __init__(self, name, cuts=True):
+    def __init__(self, name, cuts=True, hosts=True):
         self.Id = ElementId(next(_ids))
         self.Name = name
         self.cuts = cuts          # False: a family that does not cut its host
+        self.hosts = hosts        # True, False, or "4args": hosted only by the overload without level
 
 
 class FamilySymbol(Element):
@@ -263,12 +264,23 @@ class Floor(Element):
         return f
 
 
-class Instance(Element):
+class FamilyInstance(Element):
     _params = {"INSTANCE_SILL_HEIGHT_PARAM": (StorageType.Double, False)}
+
+
+Instance = FamilyInstance
 
 
 class Opening(Element):
     category = BuiltInCategory.OST_SWallRectOpening
+
+    @property
+    def BoundaryRect(self):
+        return [self.p1, self.p2]
+
+    @property
+    def Host(self):
+        return self.host
 
 
 class Room(Element):
@@ -280,14 +292,17 @@ class _Creator(object):
     def __init__(self, doc):
         self.doc = doc
 
-    def NewFamilyInstance(self, p, sym, host, level, st):
+    def NewFamilyInstance(self, p, sym, host, *rest):
+        level = rest[0] if len(rest) == 2 else None
         if not sym.IsActive:
             raise Exception("symbol not active")
-        i = Instance(self.doc, sym.Name)
+        i = FamilyInstance(self.doc, sym.Name)
         i.category, i.symbol, i.host, i.point, i.level = sym.category, sym, host, p, level
-        i.Host = host
+        i.Location = types.SimpleNamespace(Point=p)
+        h = sym.Family.hosts
+        i.Host = host if (h is True or (h == "4args" and level is None)) else None
         i.params["ALL_MODEL_INSTANCE_COMMENTS"] = Param(StorageType.String)
-        if sym.Family.cuts:
+        if sym.Family.cuts and i.Host is not None:
             wp = sym.params.get("DOOR_WIDTH") or sym.params.get("WINDOW_WIDTH")
             hp = sym.params.get("DOOR_HEIGHT") or sym.params.get("WINDOW_HEIGHT")
             host.cut(wp.value, hp.value)
@@ -313,6 +328,9 @@ class Document(object):
 
     def Regenerate(self):
         self.regenerations += 1
+
+    def Delete(self, eid):
+        self.elements = [e for e in self.elements if e.Id != eid]
 
 
 class FilteredElementCollector(object):
